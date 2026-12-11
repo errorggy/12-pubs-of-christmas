@@ -1,5 +1,5 @@
 // zip: registered as GAME.zip; play order is GAMES in index.html.
-const ZIP = { time: 15, timeStep: 5, timeMax: 30, tol: 6, tolStep: 2, sway: 9, swayStep: 2, start: 74, top: 18, slip: 10, grab: 9 };
+const ZIP = { time: 15, timeStep: 5, timeMax: 30, tol: 6, tolStep: 2, sway: 9, swayStep: 2, start: 80, top: 44, slip: 10, grab: 9 };
 function newZip() {
   return { type: "zip", y: ZIP.start, hold: false, left: easy(ZIP.time, ZIP.timeStep, ZIP.timeMax), started: false,
     tol: easy(ZIP.tol, ZIP.tolStep, 14), amp: Math.max(3, ZIP.sway - ZIP.swayStep * S.fails), snag: 0, drips: [], result: null };
@@ -17,15 +17,21 @@ function drawZipGame(ctx, g, now) {
   ctx.fillStyle = "#fff6a0"; ctx.fillRect(12, 88, 3, 1); ctx.fillRect(70, 90, 4, 1);
   // jeans, swaying with the room
   const P = pen(ctx, fx, 0, 1), J = "#2f5d9e", JD = "#22467a", WET = "#1c375e";
-  P.r(-30, 10, 60, 74, J); P.d(10, 10, 20, 74, JD); P.r(-30, 10, 60, 4, "#3b2a1c"); P.r(-4, 9, 8, 6, C.gold); P.r(-2, 11, 4, 2, "#3b2a1c");
-  P.r(-2, 60, 4, 24, "#7d7a62"); P.r(-3, 60, 1, 24, JD); P.r(2, 60, 1, 24, JD);
-  for (const [x, y, r] of [[-3, 50, 6], [3, 56, 5], [-5, 60, 4], [6, 64, 4], [-10, 68, 3], [9, 74, 3], [-7, 76, 2], [2, 46, 3]]) P.circ(x, y, r, WET);
-  for (let k = 0; k < 26; k++) { const a = hash(k, 5) * 6.28, d = 4 + hash(k, 6) * 6; P.p(Math.round(Math.cos(a) * d), Math.round(56 + Math.sin(a) * d * 1.6), "#4f6a52"); }
+  // hoodie torso, head out of frame
+  const HD = "#596a58", HS = "#46564a";
+  P.r(-27, -2, 54, 42, HD); P.d(8, -2, 19, 42, HS); P.r(-12, -2, 24, 3, HS); P.r(-5, 1, 1, 12, "#ddd"); P.r(4, 1, 1, 12, "#ddd");
+  P.r(-14, 24, 28, 12, HS); P.r(-13, 25, 26, 1, HD);
+  P.r(-35, 0, 9, 34, HD); P.r(26, 0, 9, 34, HS); P.r(-34, 34, 8, 4, HS); P.r(27, 34, 8, 4, HS);
+  P.r(-30, 40, 60, 44, J); P.d(10, 40, 20, 44, JD); P.r(-30, 40, 60, 3, "#3b2a1c"); P.r(-4, 39, 8, 5, C.gold); P.r(-2, 40, 4, 2, "#3b2a1c");
+  P.r(-31, 38, 8, 7, C.skin); P.r(24, 38, 8, 7, C.skin); P.r(-30, 45, 2, 2, C.skin); P.r(29, 45, 2, 2, C.skin);
+  P.r(-2, 68, 4, 16, "#7d7a62"); P.r(-3, 68, 1, 16, JD); P.r(2, 68, 1, 16, JD);
+  for (const [x, y, r] of [[-3, 58, 5], [3, 63, 4], [-5, 67, 4], [6, 70, 3], [-10, 74, 3], [9, 78, 2], [-7, 80, 2], [2, 54, 3]]) P.circ(x, y, r, WET);
+  for (let k = 0; k < 26; k++) { const a = hash(k, 5) * 6.28, d = 4 + hash(k, 6) * 5; P.p(Math.round(Math.cos(a) * d), Math.round(64 + Math.sin(a) * d * 1.4), "#4f6a52"); }
   P.r(-26, 84, 18, 4, C.k); P.r(8, 84, 18, 4, C.k); P.r(-24, 83, 6, 1, "#d9c74a"); P.r(12, 83, 4, 1, "#d9c74a");
   // open fly: white boxers above the pull, teeth below it
   const zy = Math.round(g.y);
-  for (let y = 15; y < zy; y++) { const w = Math.max(1, Math.round((zy - y) / (zy - 15 + 1) * 6)); P.r(-w, y, w * 2, 1, "#eceae0"); }
-  if (zy > 15) { P.r(-1, 30, 2, 2, "#d9c74a"); }
+  for (let y = 43; y < zy; y++) { const w = Math.max(1, Math.round((zy - y) / (zy - 43 + 1) * 6)); P.r(-w, y, w * 2, 1, "#eceae0"); }
+  if (zy > 52) { P.r(-1, 50, 2, 2, "#d9c74a"); }
   for (let y = zy + 4; y < 82; y += 2) { P.r(-1, y, 1, 1, "#c0c4c8"); P.r(0, y + 1, 1, 1, "#c0c4c8"); }
   const sn = g.snag > 0 ? (Math.floor(t * 30) % 2) : 0;
   P.r(-2 + sn, zy, 4, 3, "#d6dade"); P.r(-1 + sn, zy + 3, 2, 4, "#b8bcc0"); P.p(0 + sn, zy + 5, "#555");

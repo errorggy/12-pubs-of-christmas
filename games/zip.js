@@ -1,5 +1,5 @@
 // zip: registered as GAME.zip; play order is GAMES in index.html.
-const ZIP = { time: 15, timeStep: 5, timeMax: 30, tol: 5, tolStep: 2, sway: 9, swayStep: 2, start: 59, top: 44, slip: 4, grab: 3, vmax: 38, vStep: 8 };
+const ZIP = { time: 15, timeStep: 5, timeMax: 30, tol: 7, tolStep: 2, sway: 9, swayStep: 2, start: 59, top: 44, slip: 4, grab: 6, vmax: 38, vStep: 8 };
 // magnified inset of the fly: source box (camX-6, 41, 12x20) drawn at 3x into (58, 14)
 const ZI = { x: 58, y: 14, s: 3, sw: 12, sy: 41, sh: 20 };
 function newZip() {
@@ -88,20 +88,24 @@ GAME.zip = {
     const t = performance.now() / 1000, [x, y] = stagePt(e), [px, py] = toInset(g, t, flyX(g, t), g.y + 5);
     ac();
     if (Math.abs(x - px) > ZIP.grab || Math.abs(y - py) > ZIP.grab + 2) { g.miss = 0.6; tone(200, 0.08, "square", 0.03); return; }
-    g.started = true; g.hold = true; g.v = 0; g.lastT = performance.now(); stage.setPointerCapture(e.pointerId);
+    g.off = fromInset(g, t, x, y)[1] - g.y; g.trail = [[performance.now(), g.y]]; g.v = 0;
+    g.started = true; g.hold = true; stage.setPointerCapture(e.pointerId);
   },
   move(e) {
     const g = S.g; if (!g.hold || g.result) return;
     const now = performance.now(), t = now / 1000, [x, y] = stagePt(e), [px] = toInset(g, t, flyX(g, t), 0);
     const snag = (msg) => { g.hold = false; g.snag = 0.7; g.snagMsg = msg; g.y = Math.min(ZIP.start, g.y + ZIP.slip); tone(160, 0.2, "sawtooth", 0.05, 0, 90); };
     if (Math.abs(x - px) > g.tol) return snag("SNAGGED!");
-    const ny = fromInset(g, t, x, y)[1] - 5, dt = Math.max(0.008, (now - g.lastT) / 1000); g.lastT = now;
+    // speed over the last ~0.3 s, so touch jitter between events does not count as a fast pull
+    const ny = fromInset(g, t, x, y)[1] - g.off;
+    g.trail = g.trail.filter((p) => now - p[0] < 300); g.trail.push([now, Math.min(g.y, ny)]);
+    const span = (now - g.trail[0][0]) / 1000;
+    g.v = span > 0.12 ? (g.trail[0][1] - g.trail[g.trail.length - 1][1]) * ZI.s / span : 0;
+    if (g.v > g.vmax) return snag("TOO FAST!");
     if (ny < g.y) {
-      g.v = g.v * 0.5 + ((g.y - ny) * ZI.s / dt) * 0.5;
-      if (g.v > g.vmax) return snag("TOO FAST!");
       if (Math.floor(g.y) !== Math.floor(ny)) tone(1200 + Math.random() * 300, 0.02, "square", 0.02);
       g.y = Math.max(ZIP.top, ny);
-    } else g.v *= 0.5;
+    }
   },
   up() { S.g.hold = false; },
   update: updateZip,

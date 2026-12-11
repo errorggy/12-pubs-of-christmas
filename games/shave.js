@@ -1,123 +1,107 @@
 // shave: registered as GAME.shave; play order is GAMES in index.html. Drawn at 3x stage resolution.
 const SHAVE = { time: 25, timeStep: 5, timeMax: 45, brush: 11, brushStep: 2, done: 0.04, fast: 650, nick: 1 };
-// Grim alley portrait at 288x288. The head and body are a jittered low-poly mesh over a 3D height field,
-// one flat shade per triangle (PS2 style). Shapes are defined in a 192 grid (f = 1.5).
+// Grim alley portrait at 288x288 in the style of late-90s low-poly games: an angular head outline,
+// hair as a few large flat facets, facet-plus-smooth shading and a painted face. Shapes use a 192 grid (f = 1.5).
 const MUGSHOT = (() => {
   let cache = null;
-  const W = 288, f = W / 192, cx = 96, cy = 94, G = 13;
+  const W = 288, f = W / 192, cx = 96, cy = 94;
   const h2 = (x, y) => { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
-  const halfW = (y) => { const dy = (y - cy) / 52; if (Math.abs(dy) > 1) return -1; let w = 40 * Math.sqrt(1 - dy * dy); if (y > cy + 8) w *= 1 - 0.3 * Math.pow((y - cy - 8) / 44, 1.5); return w; };
-  const hairline = (x) => cy - 27 + Math.pow((x - cx) / 38, 2) * 20;
   const EYES = [80, 112], EY = cy - 6;
-  const mouthY = (x) => cy + 26 - (x > cx ? Math.pow((x - cx) / 15, 2) * 2.2 : 0);
+  const mouthY = (x) => cy + 27 - (x > cx ? Math.pow((x - cx) / 14, 2) * 1.6 : 0);
   const gs = (x, y, mx, my, sx, sy, a) => a * Math.exp(-(((x - mx) / sx) ** 2 + ((y - my) / sy) ** 2));
-  const SPIKES = Array.from({ length: 6 }, (_, k) => {
-    const a = Math.PI * (1.15 + (k / 5) * 0.7) + (h2(k, 3) - 0.5) * 0.15;
-    const bx = cx + Math.cos(a) * 40, by = cy - 8 + Math.sin(a) * 50, lean = (h2(k, 5) - 0.5) * 0.6, len = 10 + h2(k, 9) * 8;
-    let ux = Math.cos(a + lean), uy = Math.sin(a + lean) - 0.1; const n = Math.hypot(ux, uy); ux /= n; uy /= n;
-    return { bx, by, ux, uy, len };
-  });
-  // Surface at a point: region name and height (z towards the viewer).
-  function surf(x, y) {
-    const dx = x - cx, w = halfW(y);
-    if (y >= 140 && Math.abs(dx) <= Math.min(110, 44 + (y - 140) * 1.8)) return { r: "coat", z: Math.sqrt(Math.max(0, 1 - (dx / 110) ** 2)) * 40 + 4 * Math.sin(x * 0.18 + y * 0.07) };
-    if (y >= 124 && y < 146 && Math.abs(dx) <= 30) return Math.abs(dx) <= 16 ? { r: "skin", z: Math.sqrt(Math.max(0, 1 - (dx / 18) ** 2)) * 14 } : { r: "coat", z: 22 + 6 * Math.cos(dx * 0.2) };
-    if (w >= 0 && Math.abs(dx) <= w + 1) {
-      const nx = Math.min(1, Math.abs(dx) / w), ny = (y - cy) / 52;
-      let z = Math.sqrt(Math.max(0, 1 - nx * nx)) * Math.sqrt(Math.max(0, 1 - ny * ny * 0.5)) * 38;
-      z += gs(x, y, cx, cy + 4, 3.5, 10, 10) + gs(x, y, cx, cy + 12, 4, 3, 4) + gs(x, y, cx, cy + 27, 12, 3, 2.5) - gs(x, y, cx, cy + 33, 10, 2, 2) + gs(x, y, cx, cy + 40, 9, 6, 4);
-      for (const ex of EYES) z += gs(x, y, ex, EY, 7, 5, -7) + gs(x, y, ex, EY - 9, 9, 3, 4);
-      for (const s of [-1, 1]) z += gs(x, y, cx + s * 23, cy + 4, 7, 5, 4) + gs(x, y, cx + s * 22, cy + 20, 7, 8, -4);
-      return { r: "skin", z };
-    }
-    for (const s of [-1, 1]) { const ex = (x - (cx + s * 41)) / 5, ey = (y - 96) / 10; if (ex * ex + ey * ey <= 1) return { r: "skin", z: 6 }; }
-    return null;
-  }
-  // Jittered triangle mesh: vertices on a G grid, cells split on alternating diagonals.
-  const NV = Math.ceil(192 / G) + 2;
-  const vx = (i, j) => i * G + (h2(i, j * 3 + 1) - 0.5) * G * 0.7, vy = (i, j) => j * G + (h2(i * 5 + 2, j) - 0.5) * G * 0.7;
-  const tri = (i, j, k) => { const alt = (i + j) & 1, A = [i, j], B = [i + 1, j], Cc = [i + 1, j + 1], D = [i, j + 1]; return k === 0 ? (alt ? [A, B, D] : [A, B, Cc]) : (alt ? [B, Cc, D] : [A, Cc, D]); };
-  const inTri = (x, y, t) => {
-    const [a, b, c] = t.map(([i, j]) => [vx(i, j), vy(i, j)]);
-    const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
-    const l1 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d, l2 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d;
-    return l1 >= -1e-6 && l2 >= -1e-6 && 1 - l1 - l2 >= -1e-6;
+  const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
+  const HEAD = [[60, 64], [56, 96], [60, 114], [70, 130], [84, 140], [96, 142], [108, 140], [122, 130], [132, 114], [136, 96], [132, 64], [112, 44], [80, 44]];
+  // Hair: [x, y, z] vertices and the triangles between them.
+  const HV = { a: [55, 94, 4], b: [58, 60, 18], c: [72, 40, 24], d: [96, 33, 28], e: [123, 40, 24], g: [136, 58, 18], h: [139, 92, 4], i: [66, 72, 30], j: [80, 50, 36], k: [101, 45, 38], l: [113, 54, 36], m: [127, 76, 28], n: [95, 64, 42], o: [123, 75, 33], p: [131, 88, 18], q: [61, 100, 6] };
+  const HT = ["abi", "bji", "bcj", "cdj", "dkj", "dek", "egl", "elk", "ghm", "gml", "ijn", "jkn", "kln", "nlo", "lmo", "omp", "aiq"].map((t) => t.split("").map((k) => HV[k]));
+  const inTri = (x, y, [a, b, c]) => { const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); const l1 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d, l2 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d; return l1 >= 0 && l2 >= 0 && 1 - l1 - l2 >= 0; };
+  const norm = (v) => { const m = Math.hypot(...v) || 1; return v.map((a) => a / m); };
+  const L = norm([0.45, -0.5, 0.74]), RIM = norm([-0.9, -0.2, 0.3]);
+  const triN = ([a, b, c]) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; let n = norm([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]); return n[2] < 0 ? n.map((x) => -x) : n; };
+  const lit = (n) => Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]);
+  const rimOf = (n) => Math.max(0, n[0] * RIM[0] + n[1] * RIM[1] + n[2] * RIM[2]) ** 3;
+  const mix = (a, b, k) => a.map((v, n) => Math.round(v + (b[n] - v) * Math.max(0, Math.min(1, k))));
+  const tone3 = (pal, k) => (k < 0.5 ? mix(pal[0], pal[1], k * 2) : mix(pal[1], pal[2], (k - 0.5) * 2));
+  const addRim = (c, r, s = 1) => c.map((v, i) => Math.min(255, Math.round(v + [30, 50, 80][i] * r * s)));
+  const SKIN = [[52, 38, 40], [168, 116, 92], [240, 192, 150]], HAIR = [[26, 18, 14], [74, 50, 32], [140, 100, 64]], COAT = [[12, 12, 16], [36, 36, 42], [82, 76, 70]];
+  const zHead = (x, y) => {
+    const nx = Math.min(1, Math.abs(x - cx) / 40), ny = (y - cy) / 50;
+    let z = Math.sqrt(Math.max(0, 1 - nx * nx)) * Math.sqrt(Math.max(0, 1 - ny * ny * 0.45)) * 38;
+    z += gs(x, y, cx, cy + 4, 3.5, 10, 10) + gs(x, y, cx, cy + 12, 4, 3, 4) + gs(x, y, cx, cy + 28, 12, 3, 2) + gs(x, y, cx, cy + 40, 10, 6, 4);
+    for (const ex of EYES) z += gs(x, y, ex, EY, 7, 5, -6) + gs(x, y, ex, EY - 9, 9, 3, 4);
+    for (const s of [-1, 1]) z += gs(x, y, cx + s * 23, cy + 4, 7, 5, 4) + gs(x, y, cx + s * 22, cy + 20, 7, 8, -3);
+    return z;
   };
-  const L = (() => { const v = [0.5, -0.6, 0.62], n = Math.hypot(...v); return v.map((a) => a / n); })();
-  const RIM = (() => { const v = [-0.9, -0.25, 0.25], n = Math.hypot(...v); return v.map((a) => a / n); })();
-  const mix = (a, b, k) => a.map((v, n) => Math.round(v + (b[n] - v) * k));
-  const LOOK = { skin: [[22, 24, 34], [128, 92, 78], [238, 176, 122]], coat: [[10, 10, 14], [30, 29, 33], [70, 62, 54]], hair: [[10, 8, 8], [44, 32, 24], [122, 92, 60]] };
-  function faceColor(t, region, lift) {
-    const P = t.map(([i, j]) => { const x = vx(i, j), y = vy(i, j), s = surf(x, y); return [x, y, (s ? s.z : 0) + lift]; });
-    const u = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], v = [P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]];
-    let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; if (n[2] < 0) n = n.map((a) => -a);
-    const m = Math.hypot(...n) || 1, lit = Math.max(0, (n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) / m);
-    const rim = Math.max(0, (n[0] * RIM[0] + n[1] * RIM[1] + n[2] * RIM[2]) / m) ** 4;
-    const k = Math.round((0.06 + lit * 0.94) * 9) / 9, pal = LOOK[region];
-    const c = k < 0.5 ? mix(pal[0], pal[1], k * 2) : mix(pal[1], pal[2], (k - 0.5) * 2);
-    return c.map((v, i) => Math.min(255, Math.round(v + [30, 50, 85][i] * rim * (region === "coat" ? 0.5 : 0.8))));
-  }
+  const G = 15;
+  const facetN = (x, y) => {
+    const i = Math.floor(x / G), j = Math.floor(y / G), u = x / G - i, v = y / G - j, up = (i + j) & 1 ? u + v < 1 : u > v;
+    const A = [i, j], B = [i + 1, j], Cc = [i + 1, j + 1], D = [i, j + 1];
+    const t = (i + j) & 1 ? (up ? [A, B, D] : [B, Cc, D]) : (up ? [A, B, Cc] : [A, Cc, D]);
+    return triN(t.map(([a, b]) => [a * G, b * G, zHead(a * G, b * G)]));
+  };
+  const smoothN = (x, y) => norm([zHead(x - 1, y) - zHead(x + 1, y), zHead(x, y - 1) - zHead(x, y + 1), 2]);
   function build() {
-    const base = new ImageData(W, W), hair = new ImageData(W, W), mask = new Uint8Array(W * W), cacheC = new Map();
+    const base = new ImageData(W, W), hair = new ImageData(W, W), mask = new Uint8Array(W * W);
     const set = (img, X, Y, c) => { const i = (Y * W + X) * 4; img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255; };
-    const findTri = (x, y) => {
-      const ci = Math.floor(x / G), cj = Math.floor(y / G);
-      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) for (let k = 0; k < 2; k++) {
-        const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= NV - 1 || j >= NV - 1) continue;
-        const t = tri(i, j, k); if (inTri(x, y, t)) return [t, i + "," + j + "," + k];
-      }
-      return [null, ""];
-    };
+    const hairN = HT.map(triN), coatG = 24;
     for (let Y = 0; Y < W; Y++) for (let X = 0; X < W; X++) {
       const x = X / f, y = Y / f, dx = x - cx;
-      const [t, id] = findTri(x, y);
       let c = null;
-      if (t) {
-        if (!cacheC.has(id)) {
-          const gx = t.reduce((a, [i, j]) => a + vx(i, j), 0) / 3, gy = t.reduce((a, [i, j]) => a + vy(i, j), 0) / 3, s = surf(gx, gy);
-          const ex = (gx - cx) / 45, ey = (gy - (cy - 8)) / 57, cap = ex * ex + ey * ey <= 1 && gy < hairline(gx) && gy < cy + 2;
-          cacheC.set(id, { base: s ? faceColor(t, s.r, 0) : null, region: s && s.r, cap: cap ? faceColor(t, "hair", 5) : null });
+      if (y >= 138 && Math.abs(dx) <= Math.min(110, 40 + (y - 138) * 1.9)) {
+        // hoodie: big flat panels, hood folds round the neck
+        const i = Math.floor(x / coatG), j = Math.floor((y - 138) / coatG), zc = (a, b) => Math.sqrt(Math.max(0, 1 - ((a - cx) / 112) ** 2)) * 40 - Math.abs(a - cx) * 0.1 + 1.5 * Math.sin(a * 0.15 + b * 0.09);
+        const u = x / coatG - i, v = (y - 138) / coatG - j, P = (a, b) => [a * coatG, 138 + b * coatG, zc(a * coatG, 138 + b * coatG)];
+        const t = u > v ? [P(i, j), P(i + 1, j), P(i + 1, j + 1)] : [P(i, j), P(i + 1, j + 1), P(i, j + 1)];
+        const n = triN(t); c = addRim(tone3(COAT, 0.25 + lit(n) * 0.5 - (y - 138) / 300), rimOf(n), 0.4);
+        if (Math.abs(dx) < 26 && y < 150) c = tone3(COAT, Math.abs(dx) < 15 ? 0.15 : 0.55 - (dx < 0 ? 0.25 : 0));
+      } else if (y >= 124 && y < 142 && Math.abs(dx) <= 17) c = tone3(SKIN, dx < -4 ? 0.12 : 0.22);
+      else if (inPoly(x, y, HEAD)) {
+        const nf = facetN(x, y), ns = smoothN(x, y), n = norm(nf.map((v, i) => v * 0.6 + ns[i] * 0.4));
+        let k = 0.08 + lit(n) * 0.92;
+        if (y > cy + 12 && y < cy + 18) { const q = (Math.abs(dx) / 9) ** 2 + ((y - cy - 14) / 4) ** 2; if (q < 1) k *= 0.6 + 0.4 * q; }
+        c = addRim(tone3(SKIN, k), rimOf(n), 0.8);
+        // painted texture
+        const my = mouthY(x);
+        if (Math.abs(dx) < 14 && y > my - 2.5 && y < my) c = mix(c, [120, 60, 60], 0.45);
+        if (Math.abs(dx) < 12 && y > my && y < my + 2.5) c = mix(c, [190, 120, 105], 0.35);
+        if (Math.abs(dx) < 14.5 && Math.abs(y - my) < 0.8) c = [44, 24, 24];
+        for (const ex of EYES) {
+          const s = ex < cx ? 1 : -1, bdx = x - ex, by = EY - 10 + bdx * s * 0.22;
+          if (Math.abs(bdx) < 9 && y > by - 1.4 && y < by + 1.4) c = mix(c, [44, 30, 22], 0.85);
+          const kk = 1 - (bdx / 7.5) ** 2;
+          if (kk > 0 && y > EY - 2.3 * kk && y < EY + 1.5 * kk) c = [196, 188, 176];
+          if (kk > 0 && Math.abs(y - (EY - 2.3 * kk)) < 0.8) c = [40, 26, 22];
+          if (kk > -0.3 && y > EY + 1.5 && y < EY + 5.5 && Math.abs(bdx) < 8.5) c = mix(c, [70, 44, 48], 0.35);
         }
-        const e = cacheC.get(id);
-        c = e.base;
-        if (e.cap) { set(hair, X, Y, e.cap); mask[Y * W + X] = 1; }
-        if (c && e.region === "skin" && halfW(y) >= 0 && Math.abs(dx) <= halfW(y)) {
-          const my = mouthY(x);
-          if (Math.abs(dx) < 15 && Math.abs(y - my) < 0.9) c = [30, 18, 20];
-          const sd = Math.abs((x - 66) * 28 - (y - (cy - 22)) * 12) / Math.hypot(28, 12);
-          if (sd < 1 && y > cy - 22 && y < cy + 6) c = [168, 110, 100];
-          for (const ex of EYES) { const k = 1 - ((x - ex) / 7) ** 2; if (k > 0 && y > EY - 2.2 * k && y < EY + 1.4 * k) c = [96, 90, 82]; if (Math.abs(x - ex) < 8 && Math.abs(y - (EY - 9)) < 1.2) c = [26, 20, 18]; }
-          if (y > cy + 14 && (X + Y * 3) % 7 === 0) c = c.map((v) => v * 0.75);
-          if (y < hairline(x) && Math.abs(y - (cy - 42 + dx * 0.25)) < 0.9 && Math.abs(dx) < 22) c = [150, 80, 80];
-          if (y < hairline(x) && Math.abs(dx) < 22 && Math.abs(y - (cy - 42 + dx * 0.25)) < 3 && Math.round(dx) % 4 === 0) c = [70, 40, 40];
-        }
-      }
+        if (dx > 2 && dx < 6 && y > cy && y < cy + 12) c = mix(c, [60, 40, 40], 0.25);
+        for (const nx of [-4, 3]) if (Math.abs(dx - nx) < 1.6 && Math.abs(y - (cy + 13)) < 0.9) c = [60, 34, 32];
+        if (y > cy + 16 && y < cy + 46 && h2(X >> 1, Y >> 1) < 0.22) c = mix(c, [60, 50, 50], 0.3);
+        const sd = Math.abs((x - 66) * 28 - (y - (cy - 22)) * 12) / Math.hypot(28, 12);
+        if (sd < 0.9 && y > cy - 22 && y < cy + 6) c = [176, 116, 104];
+        if (y < 70 && Math.abs(y - (cy - 44 + dx * 0.25)) < 0.9 && Math.abs(dx) < 22) c = [150, 84, 80];
+        if (y < 70 && Math.abs(dx) < 22 && Math.abs(y - (cy - 44 + dx * 0.25)) < 3 && Math.round(dx) % 4 === 0) c = [76, 44, 44];
+      } else for (const s of [-1, 1]) { const ex = (x - (cx + s * 40)) / 5, ey = (y - 98) / 10; if (Math.abs(ex) + Math.abs(ey) <= 1.1) c = tone3(SKIN, s < 0 ? 0.25 : 0.55); }
       if (!c) {
-        // alley: wet brick, drainpipe, sodium lamp glow, puddled ground
         const lx = 168, ly = 16, dl = Math.hypot(x - lx, y - ly), glow = Math.max(0, 1 - dl / 150);
         const bx = Math.floor(x / 4) * 4, by = Math.floor(y / 4) * 4, row = Math.floor(by / 8), off = row % 2 ? 8 : 0;
-        const mortar = by % 8 === 0 || (bx + off) % 16 === 0;
         let k = 0.12 + glow * 0.6 + (h2(Math.floor((bx + off) / 16), row) - 0.5) * 0.08;
-        if (mortar) k *= 0.55;
+        if (by % 8 === 0 || (bx + off) % 16 === 0) k *= 0.55;
         if (x < 26) k *= 0.45 + (x / 26) * 0.4;
-        c = mix([10, 12, 18], [150, 96, 58], Math.min(1, k));
+        c = mix([10, 12, 18], [150, 96, 58], k);
         if (Math.abs(x - 18) < 2.5) c = mix([12, 16, 18], [80, 70, 60], glow);
-        if (y > 178) { c = mix([8, 9, 12], [60, 52, 48], glow * 0.6); if (Math.abs(x - lx) < 10 && (Math.floor(y) % 3)) c = [200, 130, 60]; }
+        if (y > 178) { c = mix([8, 9, 12], [60, 52, 48], glow * 0.6); if (Math.abs(x - lx) < 10 && Math.floor(y) % 3) c = [200, 130, 60]; }
         if (dl < 5) c = [255, 214, 140]; else if (dl < 9) c = mix(c, [255, 170, 80], 0.6);
       }
       set(base, X, Y, c);
-      // hair spikes: one flat polygon each, two tones split down the middle
-      SPIKES.forEach((sp, k) => {
-        const px = x - sp.bx, py = y - sp.by, tt = (px * sp.ux + py * sp.uy) / sp.len;
-        if (tt < 0 || tt > 1) return;
-        const side = px * sp.uy - py * sp.ux;
-        if (Math.abs(side) <= (1 - tt) * 9) { const lit = (side > 0) === (sp.ux > 0) ? 0.25 : 0.7; set(hair, X, Y, mix(LOOK.hair[1], LOOK.hair[2], lit * (0.6 + h2(k, 21) * 0.4))); mask[Y * W + X] = 1; }
-      });
+      for (let t = 0; t < HT.length; t++) if (inTri(x, y, HT[t])) {
+        const n = hairN[t], strand = h2(Math.round(x * 0.8 - y * 0.3), 7) < 0.18 ? 0.9 : 1;
+        set(hair, X, Y, addRim(tone3(HAIR, (0.1 + lit(n) * 0.9) * strand), rimOf(n), 0.7)); mask[Y * W + X] = 1; break;
+      }
     }
     const mk = (img) => { const c = document.createElement("canvas"); c.width = c.height = W; c.getContext("2d").putImageData(img, 0, 0); return c; };
     const vig = document.createElement("canvas"); vig.width = vig.height = 96;
     const v = vig.getContext("2d"), gr = v.createRadialGradient(56, 30, 20, 48, 48, 72);
-    gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,0.88)"); v.fillStyle = gr; v.fillRect(0, 0, 96, 96);
+    gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,0.85)"); v.fillStyle = gr; v.fillRect(0, 0, 96, 96);
     let total = 0; for (const m of mask) total += m;
     return { W, f, cx, cy, EYES, EY, mouthY, baseCv: mk(base), hairImg: hair, mask, total, vig };
   }

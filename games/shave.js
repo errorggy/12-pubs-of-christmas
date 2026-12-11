@@ -4,16 +4,16 @@ const SHAVE = { time: 25, timeStep: 5, timeMax: 45, brush: 11, brushStep: 2, don
 // one flat shade per triangle (PS2 style). Shapes are defined in a 192 grid (f = 1.5).
 const MUGSHOT = (() => {
   let cache = null;
-  const W = 288, f = W / 192, cx = 96, cy = 94, G = 10;
+  const W = 288, f = W / 192, cx = 96, cy = 94, G = 13;
   const h2 = (x, y) => { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
   const halfW = (y) => { const dy = (y - cy) / 52; if (Math.abs(dy) > 1) return -1; let w = 40 * Math.sqrt(1 - dy * dy); if (y > cy + 8) w *= 1 - 0.3 * Math.pow((y - cy - 8) / 44, 1.5); return w; };
   const hairline = (x) => cy - 27 + Math.pow((x - cx) / 38, 2) * 20;
   const EYES = [80, 112], EY = cy - 6;
   const mouthY = (x) => cy + 26 - (x > cx ? Math.pow((x - cx) / 15, 2) * 2.2 : 0);
   const gs = (x, y, mx, my, sx, sy, a) => a * Math.exp(-(((x - mx) / sx) ** 2 + ((y - my) / sy) ** 2));
-  const SPIKES = Array.from({ length: 17 }, (_, k) => {
-    const a = Math.PI * (1.06 + (k / 16) * 0.88) + (h2(k, 3) - 0.5) * 0.2;
-    const bx = cx + Math.cos(a) * 42, by = cy - 8 + Math.sin(a) * 52, lean = (h2(k, 5) - 0.5) * 1.1, len = 12 + h2(k, 9) * 16;
+  const SPIKES = Array.from({ length: 6 }, (_, k) => {
+    const a = Math.PI * (1.15 + (k / 5) * 0.7) + (h2(k, 3) - 0.5) * 0.15;
+    const bx = cx + Math.cos(a) * 40, by = cy - 8 + Math.sin(a) * 50, lean = (h2(k, 5) - 0.5) * 0.6, len = 10 + h2(k, 9) * 8;
     let ux = Math.cos(a + lean), uy = Math.sin(a + lean) - 0.1; const n = Math.hypot(ux, uy); ux /= n; uy /= n;
     return { bx, by, ux, uy, len };
   });
@@ -111,7 +111,7 @@ const MUGSHOT = (() => {
         const px = x - sp.bx, py = y - sp.by, tt = (px * sp.ux + py * sp.uy) / sp.len;
         if (tt < 0 || tt > 1) return;
         const side = px * sp.uy - py * sp.ux;
-        if (Math.abs(side) <= (1 - tt) * 5.5) { const lit = (side > 0) === (sp.ux > 0) ? 0.25 : 0.7; set(hair, X, Y, mix(LOOK.hair[1], LOOK.hair[2], lit * (0.6 + h2(k, 21) * 0.4))); mask[Y * W + X] = 1; }
+        if (Math.abs(side) <= (1 - tt) * 9) { const lit = (side > 0) === (sp.ux > 0) ? 0.25 : 0.7; set(hair, X, Y, mix(LOOK.hair[1], LOOK.hair[2], lit * (0.6 + h2(k, 21) * 0.4))); mask[Y * W + X] = 1; }
       });
     }
     const mk = (img) => { const c = document.createElement("canvas"); c.width = c.height = W; c.getContext("2d").putImageData(img, 0, 0); return c; };

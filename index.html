@@ -1069,7 +1069,7 @@ function drawSnow(t) {
   }
 }
 function drawStage(now) {
-  const k = S.phase === "game" && S.g && GAME[S.g.type].hires ? 2 : 1;
+  const hr = S.phase === "game" && S.g && GAME[S.g.type].hires, k = hr === true ? 2 : hr || 1;
   if (stage.width !== 96 * k) stage.width = stage.height = 96 * k;
   sctx.setTransform(k, 0, 0, k, 0, 0); sctx.imageSmoothingEnabled = false;
   const col = CCOL[S.i % 4];

@@ -1,7 +1,7 @@
 // cpr: registered as GAME.cpr; play order is GAMES in index.html.
-const CPR = { goal: 30, lo: 100, hi: 120, widen: 10, time: 25, timeStep: 5, timeMax: 40 };
+const CPR = { goal: 24, lo: 85, hi: 135, time: 30 };
 function newCpr() {
-  return { type: "cpr", lo: CPR.lo, hi: CPR.hi, left: easy(CPR.time, CPR.timeStep, CPR.timeMax), started: false, last: 0, bpm: 0, n: 0, press: 0, cry: 0, say: null, result: null, winAt: 0 };
+  return { type: "cpr", lo: CPR.lo, hi: CPR.hi, left: CPR.time, started: false, last: 0, bpm: 0, n: 0, press: 0, cry: 0, say: null, result: null, winAt: 0 };
 }
 function cprTap() {
   const g = S.g; if (g.result) return;

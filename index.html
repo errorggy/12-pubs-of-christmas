@@ -24,6 +24,14 @@ h1 span{display:block;color:#fff;text-shadow:3px 3px 0 #063}
 .progress{color:var(--green);margin:0 0 14px}
 .mapbox{position:relative;max-width:560px;margin:0 auto;border:2px solid var(--line)}
 #map{display:block;width:100%;aspect-ratio:120/132;image-rendering:pixelated;touch-action:none;cursor:grab}
+.zoom{position:absolute;top:8px;right:8px;display:grid;gap:6px}
+.zoom button{width:44px;height:44px;background:#000;border:2px solid var(--cyan);color:var(--cyan);font-size:30px;line-height:1;padding:0}
+.zoom button:disabled{opacity:.35}
+#pub.open{animation:zin .35s ease-out}
+#pub.leaving{animation:zout .35s ease-in forwards}
+@keyframes zin{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes zout{to{transform:scale(.6);opacity:0}}
+@media (prefers-reduced-motion:reduce){#pub.open,#pub.leaving{animation:none}}
 .maptip{position:absolute;left:0;right:0;bottom:0;padding:4px 8px;background:#000c;color:var(--yellow);font-size:22px;text-align:center;min-height:1.2em;pointer-events:none}
 .maptip:empty{display:none}
 .chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;max-width:560px;margin:10px auto 0}
@@ -65,9 +73,9 @@ footer button{background:none;border:1px solid var(--line);color:var(--dim);padd
 <div class="wrap" id="home">
   <div class="bar"><span>YEAR 5</span><button id="mute1" type="button">SOUND: ON</button></div>
   <h1>12 Pubs<span>of Christmas</span></h1>
-  <p class="sub">Drag the map to look around. Tap a pub on the map. The crew walks there, you pull its cracker, win a mini game and get the rule for that pub.</p>
+  <p class="sub">Drag, pinch or use + and − to look around the map. Tap a pub. The crew walks there, you pull its cracker, win a mini game and get the rule for that pub.</p>
   <p class="progress" id="progress"></p>
-  <div class="mapbox"><canvas id="map" aria-label="Map of the 12 pubs route"></canvas><div class="maptip" id="maptip"></div></div>
+  <div class="mapbox"><canvas id="map" aria-label="Map of the 12 pubs route"></canvas><div class="zoom"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">−</button></div><div class="maptip" id="maptip"></div></div>
   <div class="chips" id="chips" aria-label="Pubs"></div>
   <footer><span>Stoneybatter → Christchurch<br>Map © OpenMapTiles © OpenStreetMap contributors</span><button id="reset" type="button">Reset crackers</button></footer>
 </div>
@@ -844,82 +852,101 @@ for (let i = 0; i + 3 < MAP.route.length; i += 2) {
 // Each pub takes the nearest route point after the previous pub, so a street walked twice gets the right pass.
 const PUB_S = [];
 MAP.pubs.forEach(([x, y], k) => { let b = 0, bd = 1e9; for (let i = k ? PUB_S[k - 1] : 0; i < ROUTE.length; i++) { const d = (ROUTE[i][0] - x) ** 2 + (ROUTE[i][1] - y) ** 2; if (d < bd) { bd = d; b = i; } } PUB_S.push(b); });
-const BADGE = (() => {
-  const placed = [], out = [];
-  const cands = [[0, -13], [14, 0], [-14, 0], [0, 13], [12, -11], [-12, -11], [12, 11], [-12, 11], [0, -24], [-24, 0], [24, 0], [0, 24], [-22, -12], [22, -12], [-22, 12], [22, 12]];
-  MAP.pubs.forEach(([x, y]) => {
-    const ok = ([bx, by]) => bx >= 6 && by >= 6 && bx <= MAP.w - 7 && by <= MAP.h - 7 && placed.every(([px, py]) => Math.abs(px - bx) > 14 || Math.abs(py - by) > 12)
-      && MAP.pubs.every(([qx, qy]) => Math.abs(qx - bx) > 5 || Math.abs(qy - by) > 5);
-    const c = cands.map(([dx, dy]) => [x + dx, y + dy]).find(ok) || [x, y - 13];
-    placed.push(c); out.push(c);
-  });
-  return out;
-})();
-function bakeMap() {
-  const base = document.createElement("canvas"); base.width = MAP.w; base.height = MAP.h;
-  const b = base.getContext("2d");
-  b.fillStyle = "#000"; b.fillRect(0, 0, MAP.w, MAP.h);
+
+const ZOOMS = [0.4, 0.6, 1, 1.5, 2], WALK_ZOOM = 4;
+let zi = clamp(store.get("12pubs-zoom", 2), 0, ZOOMS.length - 1), walkZi = null;
+const zoomNow = () => ZOOMS[walkZi ?? zi];
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const bakes = {}, badgeCache = {};
+// The map is drawn again for each zoom level so lines stay one crisp pixel wide.
+function bake(z) {
+  if (bakes[z]) return bakes[z];
+  const W = Math.ceil(MAP.w * z), H = Math.ceil(MAP.h * z);
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const b = c.getContext("2d");
+  const img = b.createImageData(W, H), d = img.data;
+  for (let i = 0; i < d.length; i += 4) d[i + 3] = 255;
   const layer = (polys, col, dith) => {
-    const c = document.createElement("canvas"); c.width = MAP.w; c.height = MAP.h;
-    const x = c.getContext("2d");
-    x.fillStyle = "#fff";
+    const m = document.createElement("canvas"); m.width = W; m.height = H;
+    const x = m.getContext("2d");
+    x.setTransform(z, 0, 0, z, 0, 0); x.fillStyle = "#fff";
     for (const f of polys) { x.beginPath(); x.moveTo(f[0], f[1]); for (let i = 2; i < f.length; i += 2) x.lineTo(f[i], f[i + 1]); x.closePath(); x.fill("evenodd"); }
-    const img = x.getImageData(0, 0, MAP.w, MAP.h).data;
-    for (let y = 0; y < MAP.h; y++) for (let i = 0; i < MAP.w; i++) {
-      if (img[(y * MAP.w + i) * 4 + 3] < 128) continue;
-      b.fillStyle = dith && (i + y) % 2 === 0 && y % 2 === 0 ? dith : col; b.fillRect(i, y, 1, 1);
+    const a = x.getImageData(0, 0, W, H).data, c1 = rgb(col), c2 = rgb(dith);
+    for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) {
+      const k = (y * W + i) * 4;
+      if (a[k + 3] < 128) continue;
+      const cc = (i + y) % 2 === 0 && y % 2 === 0 ? c2 : c1;
+      d[k] = cc[0]; d[k + 1] = cc[1]; d[k + 2] = cc[2];
     }
   };
   layer(MAP.park, "#0a2410", "#123a18");
   layer(MAP.water, "#0a2a70", "#1546a8");
-  const P = pen(b, 0, 0), cols = ["#1c2a3c", "#2e4560", "#40638a", "#5b87b8"], widths = [1, 2, 2, 3];
-  for (const r of MAP.roads) for (let i = 1; i + 3 < r.length; i += 2) P.ln(r[i], r[i + 1], r[i + 2], r[i + 3], cols[r[0]], widths[r[0]]);
-  const label = (str, x, y, c) => { const h = textW(str) / 2 + 2; text(b, str, clamp(x, h, MAP.w - h), y, c, 1, "c", "#000"); };
-  const avg = (ids, k) => Math.round(ids.reduce((a, i) => a + MAP.pubs[i][k], 0) / ids.length);
-  label("STONEYBATTER", BADGE[3][0] + 4, BADGE[3][1] + 10, "#9cd");
-  label("SMITHFIELD", avg([4, 5], 0), avg([4, 5], 1) + 16, "#9cd");
-  label("CAPEL ST", BADGE[7][0] - 34, BADGE[7][1] + 10, "#9cd");
-  label("CHRISTCHURCH", MAP.pubs[11][0] - 34, MAP.pubs[11][1] + 4, "#9cd");
-  label("THE LIFFEY", MAP.w / 2, Math.round(MAP.h * 0.62), "#6af");
-  return base;
+  b.putImageData(img, 0, 0);
+  const P = pen(b, 0, 0), cols = ["#1c2a3c", "#2e4560", "#40638a", "#5b87b8"];
+  const widths = z < 0.7 ? [0, 1, 1, 2] : z < 1.2 ? [1, 2, 2, 3] : [1, 2, 3, 4];
+  for (const r of MAP.roads) { const w = widths[r[0]]; if (w) for (let i = 1; i + 3 < r.length; i += 2) P.ln(r[i] * z, r[i + 1] * z, r[i + 2] * z, r[i + 3] * z, cols[r[0]], w); }
+  return (bakes[z] = { c, W, H });
 }
-const mapBase = bakeMap();
+function badgesFor(z) {
+  if (badgeCache[z]) return badgeCache[z];
+  const B = bake(z), pts = MAP.pubs.map(([x, y]) => [Math.round(x * z), Math.round(y * z)]), placed = [];
+  const cands = [[0, -13], [14, 0], [-14, 0], [0, 13], [12, -11], [-12, -11], [12, 11], [-12, 11], [0, -24], [-24, 0], [24, 0], [0, 24], [-22, -12], [22, -12], [-22, 12], [22, 12], [0, -34], [-34, 0], [34, 0], [0, 34]];
+  pts.forEach(([x, y]) => {
+    const ok = ([bx, by]) => bx >= 7 && by >= 6 && bx <= B.W - 8 && by <= B.H - 7 && placed.every(([px, py]) => Math.abs(px - bx) > 14 || Math.abs(py - by) > 12)
+      && pts.every(([qx, qy]) => Math.abs(qx - bx) > 7 || Math.abs(qy - by) > 6);
+    placed.push(cands.map(([dx, dy]) => [x + dx, y + dy]).find(ok) || [x, y - 13]);
+  });
+  return (badgeCache[z] = { pts, badges: placed });
+}
 let groupS = clamp(store.get("12pubs-at", 0), 0, ROUTE.length - 1), WALK = null, hoverPub = -1;
 const cam = { x: 0, y: 0, free: false, last: 0 };
-const camTarget = () => { const [gx, gy] = ROUTE[groupS]; return [clamp(gx - VW / 2, 0, MAP.w - VW), clamp(gy - VH / 2 + 8, 0, MAP.h - VH)]; };
+const fit = (v, size, view) => size <= view ? (size - view) / 2 : clamp(v, 0, size - view);
+function camTarget() {
+  const z = zoomNow(), B = bake(z), [gx, gy] = ROUTE[groupS];
+  return [fit(gx * z - VW / 2, B.W, VW), fit(gy * z - VH / 2 + 8, B.H, VH)];
+}
+function rezoom(fn) {
+  const z0 = zoomNow(), cx = (cam.x + VW / 2) / z0, cy = (cam.y + VH / 2) / z0;
+  fn();
+  const z1 = zoomNow(), B = bake(z1);
+  cam.x = fit(cx * z1 - VW / 2, B.W, VW); cam.y = fit(cy * z1 - VH / 2, B.H, VH);
+  $("zin").disabled = (walkZi ?? zi) === ZOOMS.length - 1; $("zout").disabled = (walkZi ?? zi) === 0;
+}
+function stepZoom(d) { if (WALK) return; rezoom(() => { zi = clamp(zi + d, 0, ZOOMS.length - 1); store.set("12pubs-zoom", zi); }); }
 [cam.x, cam.y] = camTarget();
 function drawPerson(ctx, x, y, body, step) {
   ctx.fillStyle = C.r; ctx.fillRect(x, y - 8, 3, 1); ctx.fillRect(x + 1, y - 9, 2, 1); ctx.fillStyle = C.w; ctx.fillRect(x + 3, y - 9, 1, 1); ctx.fillRect(x, y - 7, 3, 1);
   ctx.fillStyle = C.skin; ctx.fillRect(x, y - 6, 3, 2);
   ctx.fillStyle = body; ctx.fillRect(x, y - 4, 3, 3);
-  ctx.fillStyle = "#223"; ctx.fillRect(x + (step ? 0 : 0), y - 1, 1, 1); ctx.fillRect(x + 2, y - 1, 1, 1);
+  ctx.fillStyle = "#223"; ctx.fillRect(x, y - 1, 1, 1); ctx.fillRect(x + 2, y - 1, 1, 1);
   if (step) { ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 3, y - 1, 1, 1); } else { ctx.fillRect(x, y, 1, 1); ctx.fillRect(x + 2, y, 1, 1); }
 }
 function drawMap(now) {
-  const t = now / 1000, tick = Math.floor(t * 8), ctx = mctx;
+  const t = now / 1000, tick = Math.floor(t * 8), ctx = mctx, z = zoomNow(), B = bake(z), { pts, badges } = badgesFor(z);
   const dt = Math.min(0.1, (now - (cam.last || now)) / 1000); cam.last = now;
-  if (!cam.free) { const [tx, ty] = camTarget(); const k = Math.min(1, dt * 5); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; }
-  const ox = Math.round(cam.x), oy = Math.round(cam.y);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(mapBase, -ox, -oy);
-  ctx.setTransform(1, 0, 0, 1, -ox, -oy);
-  const doneS = Math.max(-1, ...[...opened].map((i) => PUB_S[i]));
-  ROUTE.forEach(([x, y], i) => {
-    if (i <= doneS) { ctx.fillStyle = "#c90"; ctx.fillRect(x, y, 2, 2); }
-    else if ((i + tick) % 6 < 3) { ctx.fillStyle = "#fd4"; ctx.fillRect(x, y, 2, 2); }
-  });
-  let gx, gy, walking = false;
+  let walking = false;
   if (WALK) {
     const k = clamp((now - WALK.t0) / WALK.dur);
     groupS = Math.round(lerp(WALK.from, WALK.to, k));
     walking = k < 1;
-    if (k >= 1 && !WALK.done) { WALK.done = true; store.set("12pubs-at", groupS); const p = WALK.pub; setTimeout(() => { WALK = null; openPub(p); }, 350); }
+    if (k >= 1 && !WALK.done) { WALK.done = true; store.set("12pubs-at", groupS); const p = WALK.pub; setTimeout(() => { WALK = null; openPub(p); }, 450); }
   }
-  [gx, gy] = ROUTE[groupS];
+  if (!cam.free) { const [tx, ty] = camTarget(), k = walking ? 1 : Math.min(1, dt * 6); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; }
+  const ox = Math.round(cam.x), oy = Math.round(cam.y);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, VW, VH);
+  ctx.drawImage(B.c, -ox, -oy);
+  ctx.setTransform(1, 0, 0, 1, -ox, -oy);
+  const doneS = Math.max(-1, ...[...opened].map((i) => PUB_S[i])), dot = z >= 1 ? 2 : 1;
+  ROUTE.forEach(([x, y], i) => {
+    if (i <= doneS) { ctx.fillStyle = "#c90"; ctx.fillRect(Math.round(x * z), Math.round(y * z), dot, dot); }
+    else if ((i + tick) % 6 < 3) { ctx.fillStyle = "#fd4"; ctx.fillRect(Math.round(x * z), Math.round(y * z), dot, dot); }
+  });
+  const [gx, gy] = ROUTE[groupS], cx = Math.round(gx * z), cy = Math.round(gy * z);
   const crew = [[-6, 1, C.g], [-2, -1, C.b], [2, 1, C.y], [-4, 4, C.r], [1, 4, C.w]];
-  crew.forEach(([dx, dy, c], j) => drawPerson(ctx, gx + dx, gy + dy + 6 - (walking && (tick + j) % 2 ? 1 : 0), c, walking && (tick + j) % 2));
-  MAP.pubs.forEach(([x, y], i) => {
-    const [bx, by] = BADGE[i], col = CCOL[i % 4], o = opened.has(i);
+  crew.forEach(([dx, dy, c], j) => drawPerson(ctx, cx + dx, cy + dy + 6 - (walking && (tick + j) % 2 ? 1 : 0), c, walking && (tick + j) % 2));
+  pts.forEach(([x, y], i) => {
+    const [bx, by] = badges[i], col = CCOL[i % 4], o = opened.has(i);
     pen(ctx, 0, 0).ln(x, y, bx, by, "#556");
     ctx.fillStyle = col; ctx.fillRect(x - 1, y - 1, 3, 3); ctx.fillStyle = "#000"; ctx.fillRect(x, y, 1, 1);
     const hot = i === hoverPub || (WALK && WALK.pub === i && tick % 2);
@@ -927,7 +954,15 @@ function drawMap(now) {
     ctx.fillStyle = o ? col : "#000"; ctx.fillRect(bx - 5, by - 4, 11, 9);
     text(ctx, String(i + 1), bx + 1, by - 2, o ? "#000" : col, 1, "c");
   });
-  if (WALK && WALK.done) text(ctx, "!", gx, gy - 12, C.y, 1, "c", "#000");
+  if (z >= 1) {
+    const L = (str, x, y, c = "#9cd") => text(ctx, str, Math.round(x), Math.round(y), c, 1, "c", "#000");
+    L("STONEYBATTER", pts[3][0] + 8, pts[3][1] + 22);
+    L("SMITHFIELD", (pts[4][0] + pts[5][0]) / 2, pts[4][1] + 16);
+    L("CAPEL ST", pts[7][0] - 34, pts[7][1] + 8);
+    L("CHRISTCHURCH", pts[11][0] - 34, pts[11][1] + 4);
+    L("THE LIFFEY", B.W / 2, B.H * 0.62, "#6af");
+  }
+  if (WALK && WALK.done) text(ctx, "!", cx, cy - 12, C.y, 1, "c", "#000");
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = C.snow;
   for (let i = 0; i < 18; i++) ctx.fillRect(Math.round((i * 53 + Math.sin(t + i) * 4 + 999) % VW), Math.round((i * 37 + t * (4 + (i % 5))) % VH), 1, 1);
@@ -939,32 +974,53 @@ function goTo(i) {
   if (dist < 2) { openPub(i); return; }
   sfx.pull();
   cam.free = false;
-  WALK = { from: groupS, to, t0: performance.now(), dur: clamp(dist * 22, 700, 3200), pub: i, done: false };
+  rezoom(() => { walkZi = Math.max(zi, WALK_ZOOM); });
+  WALK = { from: groupS, to, t0: performance.now(), dur: clamp(dist * 14, 1200, 4500), pub: i, done: false };
+  [cam.x, cam.y] = camTarget();
   $("maptip").textContent = "Walking to " + PUBS[i].name + "…";
 }
+function endWalkZoom() { if (walkZi !== null) rezoom(() => { walkZi = null; }); }
 function pubAt(e) {
-  const r = mapCv.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * VW + Math.round(cam.x), y = ((e.clientY - r.top) / r.height) * VH + Math.round(cam.y);
+  const z = zoomNow(), { pts, badges } = badgesFor(z), r = mapCv.getBoundingClientRect();
+  const x = ((e.clientX - r.left) / r.width) * VW + Math.round(cam.x), y = ((e.clientY - r.top) / r.height) * VH + Math.round(cam.y);
   let best = -1, bd = 10 * 10;
-  BADGE.forEach(([bx, by], i) => { const d = (bx - x) ** 2 + (by - y) ** 2; if (d < bd) { bd = d; best = i; } });
-  MAP.pubs.forEach(([px, py], i) => { const d = (px - x) ** 2 + (py - y) ** 2; if (d < bd) { bd = d; best = i; } });
+  badges.forEach(([bx, by], i) => { const d = (bx - x) ** 2 + (by - y) ** 2; if (d < bd) { bd = d; best = i; } });
+  pts.forEach(([px, py], i) => { const d = (px - x) ** 2 + (py - y) ** 2; if (d < bd) { bd = d; best = i; } });
   return best;
 }
-let drag = null;
-mapCv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; mapCv.setPointerCapture(e.pointerId); });
+const touches = new Map();
+let drag = null, pinch = null;
+mapCv.addEventListener("pointerdown", (e) => {
+  touches.set(e.pointerId, [e.clientX, e.clientY]); mapCv.setPointerCapture(e.pointerId);
+  if (touches.size === 2) { const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; drag = null; return; }
+  drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false };
+});
 mapCv.addEventListener("pointermove", (e) => {
-  if (drag) {
+  if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch && touches.size === 2) {
+    const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (d > pinch.d * 1.3) { stepZoom(1); pinch.d = d; } else if (d < pinch.d / 1.3) { stepZoom(-1); pinch.d = d; }
+    return;
+  }
+  if (drag && !WALK) {
     const r = mapCv.getBoundingClientRect(), dx = (e.clientX - drag.x) / r.width * VW, dy = (e.clientY - drag.y) / r.height * VH;
     if (!drag.moved && Math.hypot(dx, dy) < 2) return;
+    const B = bake(zoomNow());
     drag.moved = true; cam.free = true;
-    cam.x = clamp(drag.cx - dx, 0, MAP.w - VW); cam.y = clamp(drag.cy - dy, 0, MAP.h - VH);
+    cam.x = fit(drag.cx - dx, B.W, VW); cam.y = fit(drag.cy - dy, B.H, VH);
     return;
   }
   if (e.pointerType !== "mouse") return;
   hoverPub = pubAt(e); if (!WALK) $("maptip").textContent = hoverPub >= 0 ? (hoverPub + 1) + ". " + PUBS[hoverPub].name : "";
 });
-mapCv.addEventListener("pointerup", (e) => { const d = drag; drag = null; if (d && !d.moved) { const i = pubAt(e); if (i >= 0) goTo(i); } });
-mapCv.addEventListener("pointercancel", () => { drag = null; });
-mapCv.addEventListener("pointerleave", () => { hoverPub = -1; if (!WALK) $("maptip").textContent = ""; });
+const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
+mapCv.addEventListener("pointerup", (e) => { const d = drag, wasPinch = touches.size > 1; lift(e); drag = null; if (d && !d.moved && !wasPinch) { const i = pubAt(e); if (i >= 0) goTo(i); } });
+mapCv.addEventListener("pointercancel", (e) => { lift(e); drag = null; });
+let wheelAt = 0;
+mapCv.addEventListener("wheel", (e) => { e.preventDefault(); if (performance.now() - wheelAt < 180) return; wheelAt = performance.now(); stepZoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+$("zin").addEventListener("click", () => stepZoom(1));
+$("zout").addEventListener("click", () => stepZoom(-1));
+rezoom(() => {});
 const chips = PUBS.map((p, i) => {
   const b = document.createElement("button");
   b.type = "button"; b.textContent = i + 1; b.style.setProperty("--c", CCOL[i % 4]);
@@ -999,7 +1055,19 @@ function openPub(i, phase) {
   document.body.style.overflow = "hidden";
   setPhase(phase || (opened.has(i) ? "rule" : "cracker"));
 }
-function closePub() { sfx.pourOff(); S = null; $("pub").classList.remove("open"); document.body.style.overflow = ""; refreshHome(); }
+function closePub() { sfx.pourOff(); S = null; $("pub").classList.remove("open", "leaving"); document.body.style.overflow = ""; endWalkZoom(); cam.free = false; refreshHome(); }
+// NEXT / PREV: zoom out to the map, walk the crew there, then open the pub.
+function travel(to) {
+  if (!S || to < 0 || to > 11) return;
+  const from = S.i;
+  $("pub").classList.add("leaving");
+  setTimeout(() => {
+    closePub();
+    groupS = PUB_S[from]; store.set("12pubs-at", groupS);
+    mapCv.scrollIntoView({ block: "center" });
+    setTimeout(() => goTo(to), 250);
+  }, 350);
+}
 function btn(label, cls, fn) { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = label; b.addEventListener("click", fn); return b; }
 const gameOf = (i) => GAMES[i % GAMES.length];
 const easy = (base, step, max) => Math.min(max, base + step * S.fails);
@@ -1137,8 +1205,8 @@ function endGame(result) {
 }
 
 $("back").addEventListener("click", closePub);
-$("prev").addEventListener("click", () => S && S.i > 0 && openPub(S.i - 1));
-$("next").addEventListener("click", () => S && S.i < 11 && openPub(S.i + 1));
+$("prev").addEventListener("click", () => S && travel(S.i - 1));
+$("next").addEventListener("click", () => S && travel(S.i + 1));
 $("mute1").addEventListener("click", () => setMute(!muted));
 $("mute2").addEventListener("click", () => setMute(!muted));
 let resetArmed = 0;

@@ -133,7 +133,8 @@ const ANGEL = { radius: 4, step: 2, max: 10 };
 const RUDOLPH = { speed: 34, slow: 4, minSpeed: 16, hitbox: 12, grow: 3, balls: 3 };
 const GAMES = ["pour", "angel", "rudolph"]; // pub n plays GAMES[(n - 1) % 3]
 const PULLS = 3;
-const WALK_1_TO_2 = 1.2; // seconds for the walk from pub 1 to pub 2; every leg uses the same speed
+const WALK_1_TO_2 = 1.2; // seconds for the walk from pub 1 to pub 2; this sets the speed of every leg
+const LEG_SECONDS = { "4-5": 7.5, "6-7": 10, "7-8": 18, "11-12": 12 }; // long legs with a fixed time
 // ------------------------------------------------------------
 
 const ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
@@ -857,6 +858,20 @@ MAP.pubs.forEach(([x, y], k) => { let b = 0, bd = 1e9; for (let i = k ? PUB_S[k 
 const ROUTE_D = [0];
 for (let i = 1; i < ROUTE.length; i++) ROUTE_D.push(ROUTE_D[i - 1] + Math.hypot(ROUTE[i][0] - ROUTE[i - 1][0], ROUTE[i][1] - ROUTE[i - 1][1]));
 const WALK_SPEED = (ROUTE_D[PUB_S[1]] - ROUTE_D[PUB_S[0]]) / (WALK_1_TO_2 * 1000);
+// Walk time along the route, as a piecewise map between route distance and seconds.
+const legSec = (k) => LEG_SECONDS[(k + 1) + "-" + (k + 2)] ?? (ROUTE_D[PUB_S[k + 1]] - ROUTE_D[PUB_S[k]]) / WALK_SPEED / 1000;
+const KNOT_D = PUB_S.map((i) => ROUTE_D[i]), KNOT_T = [0];
+for (let k = 0; k < 11; k++) KNOT_T.push(KNOT_T[k] + legSec(k));
+function timeAt(d) {
+  let k = KNOT_D.findIndex((x) => x >= d);
+  if (k <= 0) return k === 0 ? (d - KNOT_D[0]) / WALK_SPEED / 1000 : KNOT_T[11] + (d - KNOT_D[11]) / WALK_SPEED / 1000;
+  return KNOT_T[k - 1] + (d - KNOT_D[k - 1]) / (KNOT_D[k] - KNOT_D[k - 1]) * (KNOT_T[k] - KNOT_T[k - 1]);
+}
+function distAt(t) {
+  let k = KNOT_T.findIndex((x) => x >= t);
+  if (k <= 0) return k === 0 ? KNOT_D[0] + t * 1000 * WALK_SPEED : KNOT_D[11] + (t - KNOT_T[11]) * 1000 * WALK_SPEED;
+  return KNOT_D[k - 1] + (t - KNOT_T[k - 1]) / (KNOT_T[k] - KNOT_T[k - 1]) * (KNOT_D[k] - KNOT_D[k - 1]);
+}
 const indexAt = (d) => { let lo = 0, hi = ROUTE_D.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (ROUTE_D[m] < d) lo = m + 1; else hi = m; } return lo; };
 const ZOOMS = [0.4, 0.6, 1, 1.5, 2], WALK_ZOOM = 4;
 let zi = clamp(store.get("12pubs-zoom", 2), 0, ZOOMS.length - 1), walkZi = null;
@@ -932,7 +947,7 @@ function drawMap(now) {
   let walking = false;
   if (WALK) {
     const k = clamp((now - WALK.t0) / WALK.dur);
-    groupS = indexAt(lerp(ROUTE_D[WALK.from], ROUTE_D[WALK.to], k));
+    groupS = indexAt(distAt(lerp(WALK.tA, WALK.tB, k)));
     walking = k < 1;
     if (k >= 1 && !WALK.done) { WALK.done = true; store.set("12pubs-at", groupS); const p = WALK.pub; setTimeout(() => { WALK = null; openPub(p); }, 450); }
   }
@@ -980,7 +995,8 @@ function goTo(i) {
   sfx.pull();
   cam.free = false;
   rezoom(() => { walkZi = Math.max(zi, WALK_ZOOM); });
-  WALK = { from: groupS, to, t0: performance.now(), dur: Math.abs(ROUTE_D[to] - ROUTE_D[groupS]) / WALK_SPEED, pub: i, done: false };
+  const tA = timeAt(ROUTE_D[groupS]), tB = timeAt(ROUTE_D[to]);
+  WALK = { from: groupS, to, tA, tB, t0: performance.now(), dur: Math.abs(tB - tA) * 1000, pub: i, done: false };
   [cam.x, cam.y] = camTarget();
   $("maptip").textContent = "Walking to " + PUBS[i].name + "… tap the map to skip";
 }

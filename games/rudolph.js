@@ -43,7 +43,7 @@ function fireSnowball() {
   const f = $("firebtn"); if (f) f.textContent = "FIRE ❄ (" + g.left + " LEFT)";
 }
 GAME.rudolph = {
-  make: () => ({ type: "rudolph", sp: Math.max(RUDOLPH.minSpeed, RUDOLPH.speed - RUDOLPH.slow * S.fails), hb: easy(RUDOLPH.hitbox, RUDOLPH.grow, 30), rx: -16, ry: 26, wait: 0.8, shots: [], left: RUDOLPH.balls, hit: false, result: null }),
+  make: () => ({ type: "rudolph", sp: RUDOLPH.speed, hb: easy(RUDOLPH.hitbox, RUDOLPH.grow, 30), rx: -16, ry: 26, wait: 0.8, shots: [], left: RUDOLPH.balls, hit: false, result: null }),
   txt: { go: "SNOWBALL RUDOLPH FOR THE RULE ▶", title: "HIT RUDOLPH WITH A SNOWBALL", ok: "BULLSEYE!", again: "TRY AGAIN", label: "Rudolph flying over a snowman",
     help: () => "Tap FIRE or the picture. You have " + RUDOLPH.balls + " snowballs.",
     fail: { miss: ["MISSED!", "Rudolph flew off laughing."] } },

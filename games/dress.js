@@ -5,7 +5,7 @@ const D_O = [28, 92]; // Santa's feet on the stage
 const D_TARGET = { hat: [[28, 16], 16], beard: [[28, 36], 12], coat: [[28, 52], 18], belt: [[28, 56], 18], mitts: [[[8, 62], [48, 62]], 12], boots: [[28, 86], 14] };
 const shelfPos = (k) => [66 + (k % 2) * 19, 23 + Math.floor(k / 2) * 15];
 function newDress() {
-  const items = [...D_KIT, ...D_DECOYS.slice(0, Math.max(0, DRESS.decoys - S.fails))].sort(() => Math.random() - 0.5);
+  const items = [...D_KIT, ...D_DECOYS.slice(0, DRESS.decoys)].sort(() => Math.random() - 0.5);
   return { type: "dress", items, on: new Set(), left: easy(DRESS.time, DRESS.timeStep, DRESS.timeMax), drag: null, shake: 0, minus: 0, result: null };
 }
 function dressIcon(ctx, id, x, y, s) {

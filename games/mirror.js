@@ -1,7 +1,7 @@
 // mirror: registered as GAME.mirror; play order is GAMES in index.html.
 const MIRROR = { time: 20, rub: 1.0, drain: 0.13, drainStep: 0.025, refill: 0.32 };
 const WAKE = ["WAKE UP!", "OI!", "IS HE OK?", "WAKE UP!", "GET HIM WATER"];
-function newMirror() { return { type: "mirror", left: MIRROR.time, rub: 0, awake: 1, drain: Math.max(0.06, MIRROR.drain - MIRROR.drainStep * S.fails), outAt: 0, result: null }; }
+function newMirror() { return { type: "mirror", left: MIRROR.time, rub: 0, awake: 1, drain: MIRROR.drain, outAt: 0, result: null }; }
 // Draw in portrait pixels (192 grid) on the 96-unit stage.
 const hp = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x / 2, y / 2, w / 2, h / 2); };
 function tiredFace(ctx, t, droop) {

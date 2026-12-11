@@ -129,7 +129,7 @@ const PUB_LIST = [
 ];
 const PUBS = PUB_LIST.map((p, i) => ({ ...p, ...RULES[i] }));
 const GAME = {}; // filled by games/*.js
-const GAMES = ["pour", "angel", "rudolph", "dress", "bears", "cpr", "shave", "chase", "mirror", "zip", "bouncer", "vomit"]; // pub n plays GAMES[(n - 1) % GAMES.length]
+const GAMES = ["pour", "angel", "rudolph", "dress", "bears", "cpr", "shave", "boxer", "mirror", "zip", "bouncer", "vomit"]; // pub n plays GAMES[(n - 1) % GAMES.length]
 const PULLS = 3;
 const WALK_1_TO_2 = 1.2; // seconds for the walk from pub 1 to pub 2; this sets the speed of every leg
 const LEG_SECONDS = { "4-5": 7.5, "6-7": 10, "7-8": 18, "11-12": 12 }; // long legs with a fixed time
@@ -958,7 +958,7 @@ function travel(to) {
 }
 function btn(label, cls, fn) { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = label; b.addEventListener("click", fn); return b; }
 const gameOf = (i) => GAMES[i % GAMES.length];
-const easy = (base, step, max) => Math.min(max, base + step * S.fails);
+const easy = (base) => base; // difficulty stays the same on every try
 function newGame() { S.g = GAME[gameOf(S.i)].make(); }
 function setPhase(ph) {
   S.phase = ph;
@@ -1024,7 +1024,7 @@ function endGame(result) {
     S.fails++;
     const msgs = G.fail[result];
     line("msg", msgs[0], "#f33");
-    line("note", msgs[1] + " The next try is easier.");
+    line("note", msgs[1]);
     acts.appendChild(btn(G.again, "big", () => setPhase("game")));
   }
 }
@@ -1113,7 +1113,7 @@ function drawStage(now) {
 <script src="games/cpr.js"></script>
 <script src="games/portrait.js"></script>
 <script src="games/shave.js"></script>
-<script src="games/chase.js"></script>
+<script src="games/boxer.js"></script>
 <script src="games/mirror.js"></script>
 <script src="games/zip.js"></script>
 <script src="games/bouncer.js"></script>

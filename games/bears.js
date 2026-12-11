@@ -2,7 +2,7 @@
 const BEARS = { goal: 10, elves: 3, speed: 15, slow: 3, minSpeed: 8, every: 1.3, hitbox: 12, grow: 3 };
 const ELF_X = [31, 48, 65], GROUND = 88;
 function newBears() {
-  return { type: "bears", elves: ELF_X.map((x) => ({ x, alive: true, eatenAt: 0 })), bears: [], shot: 0, sp: Math.max(BEARS.minSpeed, BEARS.speed - BEARS.slow * S.fails),
+  return { type: "bears", elves: ELF_X.map((x) => ({ x, alive: true, eatenAt: 0 })), bears: [], shot: 0, sp: BEARS.speed,
     hb: easy(BEARS.hitbox, BEARS.grow, 20), next: 0.6, flash: null, result: null };
 }
 function polarBear(ctx, b, t) {

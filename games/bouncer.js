@@ -4,7 +4,7 @@ const LINES = ["STEADY NOW", "HAD MUCH?", "LOOK AT ME", "WHERE YA GOING?", "HMMM
 function newBouncer() {
   const cv = document.createElement("canvas"); cv.width = 24; cv.height = 40;
   return { type: "bouncer", a: (Math.random() - 0.5) * 0.1, w: 0, side: 0, left: easy(BOUNCER.time, BOUNCER.timeStep, BOUNCER.timeMax),
-    drunk: Math.max(0.4, BOUNCER.sway - BOUNCER.swayStep * S.fails), kick: 1.5, started: false, fallT: 0, cv, line: 0, result: null };
+    drunk: BOUNCER.sway, kick: 1.5, started: false, fallT: 0, cv, line: 0, result: null };
 }
 // Sprite drawn upright into a small canvas, then rotated about the feet with nearest-neighbour scaling.
 function drawDrunk(g, t) {

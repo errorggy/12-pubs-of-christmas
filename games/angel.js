@@ -46,7 +46,7 @@ function updateAngel(g, dt) {
   if (g.p[0] > 104 || g.p[0] < -10) return endGame(g.p[0] > 104 ? "over" : "short");
 }
 GAME.angel = {
-  make: () => ({ type: "angel", tx: Math.round(lerp(62, 80, Math.random())), r: easy(ANGEL.radius, ANGEL.step, ANGEL.max), dots: 2 + S.fails * 2, grav: 90, aim: null, fly: false, p: null, v: null, result: null }),
+  make: () => ({ type: "angel", tx: Math.round(lerp(62, 80, Math.random())), r: easy(ANGEL.radius, ANGEL.step, ANGEL.max), dots: 2, grav: 90, aim: null, fly: false, p: null, v: null, result: null }),
   txt: { go: "PUT THE ANGEL ON THE TREE ▶", title: "LAND THE ANGEL ON TOP OF THE TREE", ok: "ANGEL ON TOP!", again: "THROW AGAIN", label: "Angel and Christmas tree",
     help: () => "Drag back on the picture to aim, then let go. The gold ring is the target.",
     fail: { short: ["TOO SHORT!", "She landed on the carpet."], over: ["TOO FAR!", "Over the tree and out the door."], branch: ["STUCK!", "Tangled in the branches."] } },

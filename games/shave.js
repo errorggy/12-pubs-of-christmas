@@ -198,7 +198,7 @@ function drawShaveGame(ctx, g, now) {
 GAME.shave = {
   hires: 3,
   make: newShave,
-  txt: { go: "SHAVE THE PRISONER FOR THE RULE ▶", title: "HE HAS DONE TERRIBLE THINGS. SHAVE HIS HEAD.", ok: "DONE.", again: "SHAVE AGAIN", label: "A grim man under a streetlight in a dark alley, his eyes following the razor",
+  txt: { go: "SHAVE CHRISTOPHER FOR THE RULE ▶", title: "SHAVE CHRISTOPHER", ok: "DONE.", again: "SHAVE AGAIN", label: "A grim man under a streetlight in a dark alley, his eyes following the razor",
     help: (g) => "Drag the razor slowly over every hair. Too fast and he bleeds, and you lose a second. You have " + g.time + " seconds.",
     fail: { time: ["TIME'S UP.", "He's still watching you."] } },
   down(e) {

@@ -5,15 +5,18 @@ function newChase() {
   return { type: "chase", t: 0, dist: 0, y: 0, vy: 0, gap: CHASE.gap, obs: [], next: 1.2, stumble: 0, say: 0,
     hit: Math.max(4, CHASE.hit - CHASE.hitEase * S.fails), every: CHASE.every + CHASE.everyStep * S.fails, result: null };
 }
+// Faces right. A planted foot slides back (left) through the cycle, so the figure runs forward.
 function runner(ctx, x, y, t, o) {
   const P = pen(ctx, Math.round(x), Math.round(y), 1), f = Math.floor(t * (o.slow ? 6 : 12)) % 4;
-  const legs = [[-3, 2], [-1, 0], [2, -3], [0, -1]][f];
-  P.r(-2 + legs[0], -5, 2, 5, o.legs); P.r(1 + legs[1], -5, 2, 5, o.legs);
-  P.r(-3 + legs[0], -1, 3, 1, C.k); P.r(legs[1], -1, 3, 1, C.k);
-  P.r(-3, -12, 6, 7, o.body); if (o.stripe) { P.r(-3, -9, 6, 1, o.stripe); }
-  P.ln(-2, -11, -5 + legs[1], -7, o.body); P.ln(2, -11, 5 + legs[0], -8, o.body);
-  P.r(-2, -16, 4, 4, C.skin); P.p(1, -15, C.k);
-  if (o.cap) { P.r(-3, -17, 6, 2, o.cap); P.r(1, -16, 3, 1, C.k); P.p(0, -17, C.gold); } else P.r(-2, -17, 4, 2, C.brown);
+  const A = [2, 0, -2, -1][f], B = [-2, -1, 2, 0][f], liftA = f === 3 ? 1 : 0, liftB = f === 1 ? 1 : 0;
+  P.r(-1 + A, -5 - liftA, 2, 5 - liftA, o.legs); P.r(-1 + B, -5 - liftB, 2, 5 - liftB, o.legs);
+  P.r(-1 + A, -1 - liftA, 3, 1, C.k); P.r(-1 + B, -1 - liftB, 3, 1, C.k);
+  P.r(-2, -12, 5, 7, o.body); P.r(-1, -13, 5, 2, o.body); if (o.stripe) P.r(-2, -9, 5, 1, o.stripe);
+  P.ln(1, -11, 1 + B * 1.5, -7, o.body); P.ln(1, -11, 1 + A * 1.5, -8, shade(o.body, 0.7));
+  P.r(0, -17, 4, 4, C.skin); P.p(4, -15, C.skin); P.p(2, -16, C.k);
+  if (o.cap) { P.r(-1, -18, 5, 2, o.cap); P.r(3, -17, 3, 1, C.k); P.p(1, -18, C.gold); }
+  else { P.r(-1, -18, 4, 2, C.brown); P.r(-1, -16, 1, 2, C.brown); }
+  if (!o.slow) { P.p(-5, -10, "#ffffff55"); P.p(-7, -8, "#ffffff55"); P.p(-5, -6, "#ffffff55"); }
 }
 function drawChaseGame(ctx, g, now) {
   const t = now / 1000, d = g.dist;

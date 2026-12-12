@@ -75,7 +75,7 @@ footer button{background:none;border:1px solid var(--line);color:var(--dim);padd
 <div class="wrap" id="home">
   <div class="bar"><span>YEAR 5</span><button id="mute1" type="button">SOUND: ON</button></div>
   <h1>12 Pubs<span>of Christmas</span></h1>
-  <p class="sub">Drag, pinch or use + and − to look around the map. Tap a pub. The crew walks there, you pull its cracker, win a mini game and get the rule for that pub. Break a pub's rule and you down your pint (the AI pub has its own penalty).</p>
+  <p class="sub">Drag, pinch or use + and − to look around the map. Tap a pub. The crew walks there, you pull its cracker, win a mini game and get the rule for that pub. Break a pub's rule and you down your pint. The first pub and the AI pub have their own penalties.</p>
   <p class="progress" id="progress"></p>
   <div class="mapbox"><canvas id="map" aria-label="Map of the 12 pubs route"></canvas><div class="zoom"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">−</button></div><div class="maptip" id="maptip"></div></div>
   <div class="chips" id="chips" aria-label="Pubs"></div>
@@ -103,11 +103,11 @@ footer button{background:none;border:1px solid var(--line);color:var(--dim);padd
 // ---- Content: edit pubs, rules and the pour margin here ----
 // Rules stay in day order; the pub list can change without moving them.
 const RULES = [
-  { scene: "leftHand", rule: "Left hand drinking only", detail: "Your pint lives in your left hand while you're in here." },
+  { scene: "leftHand", rule: "Left hand drinking only", detail: "Your pint lives in your left hand while you're in here.", penalty: "Get a second drink." },
   { scene: "noPointing", rule: "No pointing", detail: "Not at people, not at the bar, not at the telly. Use your elbow." },
   { scene: "twoHands", rule: "Two hands to drink", detail: "Every sip needs both hands on the glass." },
   { scene: "noHair", rule: "No touching your own hair", detail: "Hands off the hair. Itch at your peril." },
-  { scene: "partner", rule: "Partner drinker", detail: "Pick a partner. When they drink, you drink. If either of you breaks a rule, you both break." },
+  { scene: "partner", rule: "Pair up. No phones", detail: "Pick a partner. Neither of you can look at your phone. If one of you does, you both break the rule." },
   { scene: "noNames", rule: "No people names", detail: "Nobody gets called by their name. 'Your man', 'that one' and 'pal' only." },
   { scene: "sitDown", rule: "Sit down to drink", detail: "Bum on a seat before the glass touches your lips." },
   { scene: "noWatch", rule: "No checking your watch", detail: "No glancing at your wrist. Time does not exist in here." },
@@ -506,7 +506,9 @@ const SCENE_LIST = [
       ctx.fillStyle = (x + tick) % 3 === 0 ? C.g : (x + tick) % 3 === 1 ? C.gold : C.y;
       ctx.fillRect(x, y, 1, 2);
     }
-    text(ctx, k > 0.5 ? "BOTH DRINK!" : "PARTNERS", 48, 12, k > 0.5 ? C.y : C.c, 1, "c", C.k);
+    ctx.fillStyle = "#222"; ctx.fillRect(43, 26, 10, 17); ctx.fillStyle = "#6cf"; ctx.fillRect(44, 28, 8, 12); ctx.fillStyle = "#888"; ctx.fillRect(47, 41, 2, 1);
+    if (Math.floor(t * 2) % 2) bigX(ctx, 48, 34, 7);
+    text(ctx, k > 0.5 ? "NO PHONES!" : "PAIRED UP", 48, 12, k > 0.5 ? C.r : C.c, 1, "c", C.k);
   },
   function noNames(ctx, t) {
     backdrop(ctx, t);

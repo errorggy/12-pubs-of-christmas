@@ -63,6 +63,8 @@ footer button{background:none;border:1px solid var(--line);color:var(--dim);padd
 .rulecard .k{color:var(--cyan);font-size:19px}
 .rulecard h2{margin:0;font-weight:400;font-size:clamp(38px,10vw,50px);line-height:.9;color:var(--yellow);text-shadow:2px 2px 0 #c00}
 .rulecard p{margin:0;font-size:22px}
+.rulecard .pen{color:#fff;background:#c00;padding:4px 8px;font-size:22px}
+.rulecard .pen[hidden]{display:none}
 .nav{width:100%;display:flex;justify-content:space-between;gap:10px}
 [hidden]{display:none!important}
 </style>
@@ -73,7 +75,7 @@ footer button{background:none;border:1px solid var(--line);color:var(--dim);padd
 <div class="wrap" id="home">
   <div class="bar"><span>YEAR 5</span><button id="mute1" type="button">SOUND: ON</button></div>
   <h1>12 Pubs<span>of Christmas</span></h1>
-  <p class="sub">Drag, pinch or use + and − to look around the map. Tap a pub. The crew walks there, you pull its cracker, win a mini game and get the rule for that pub.</p>
+  <p class="sub">Drag, pinch or use + and − to look around the map. Tap a pub. The crew walks there, you pull its cracker, win a mini game and get the rule for that pub. Break a pub's rule and you down your pint (the AI pub has its own penalty).</p>
   <p class="progress" id="progress"></p>
   <div class="mapbox"><canvas id="map" aria-label="Map of the 12 pubs route"></canvas><div class="zoom"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">−</button></div><div class="maptip" id="maptip"></div></div>
   <div class="chips" id="chips" aria-label="Pubs"></div>
@@ -90,6 +92,7 @@ footer button{background:none;border:1px solid var(--line);color:var(--dim);padd
       <div class="k" id="rulek"></div>
       <h2 id="ruletitle"></h2>
       <p id="ruledetail"></p>
+      <p class="pen" id="rulepen"></p>
     </div>
     <div class="acts" id="acts"></div>
     <div class="nav" id="nav"><button class="ghost" id="prev" type="button">◀ PREV PUB</button><button class="ghost" id="next" type="button">NEXT PUB ▶</button></div>
@@ -108,10 +111,10 @@ const RULES = [
   { scene: "noNames", rule: "No people names", detail: "Nobody gets called by their name. 'Your man', 'that one' and 'pal' only." },
   { scene: "sitDown", rule: "Sit down to drink", detail: "Bum on a seat before the glass touches your lips." },
   { scene: "noWatch", rule: "No checking your watch", detail: "No glancing at your wrist. Time does not exist in here." },
-  { scene: "noAI", rule: "Can't mention AI", detail: "Don't say it, don't hint at it, don't pitch it. Talk about anything else." },
+  { scene: "noAI", rule: "Can't mention AI", detail: "Don't say it, don't hint at it, don't pitch it. Talk about anything else.", penalty: "Ask Snapchat AI what to post on your Instagram story." },
   { scene: "bathroom", rule: "Don't get caught at the bathroom", detail: "Sneak in and sneak out. If anyone sees you go in or come out, you're caught." },
   { scene: "armyMan", rule: "Flick off army man", detail: "A tiny army man stands on your glass. Flick him off before every sip and put him back after." },
-  { scene: "noRule", rule: "No rule", detail: "Last stop. No rules. Merry Christmas!" },
+  { scene: "noRule", rule: "No rule", detail: "Last stop. No rules. Merry Christmas!", penalty: "" },
 ];
 const PUB_LIST = [
   { name: "Tommy O'Gara's", area: "Stoneybatter" },
@@ -127,7 +130,8 @@ const PUB_LIST = [
   { name: "Jack Nealon's", area: "Capel Street" },
   { name: "The Lord Edward", area: "Christchurch" },
 ];
-const PUBS = PUB_LIST.map((p, i) => ({ ...p, ...RULES[i] }));
+const PENALTY = "Down your pint.";
+const PUBS = PUB_LIST.map((p, i) => ({ ...p, penalty: PENALTY, ...RULES[i] }));
 const GAME = {}; // filled by games/*.js
 const GAMES = ["pour", "angel", "rudolph", "dress", "bears", "cpr", "shave", "boxer", "mirror", "zip", "bouncer", "vomit"]; // pub n plays GAMES[(n - 1) % GAMES.length]
 const PULLS = 3;
@@ -988,6 +992,8 @@ function setPhase(ph) {
     $("rulek").textContent = "RULE " + (S.i + 1) + " OF 12 · THIS PUB ONLY";
     $("ruletitle").textContent = p.rule;
     $("ruledetail").textContent = p.detail;
+    $("rulepen").textContent = "BREAK IT: " + p.penalty;
+    $("rulepen").hidden = !p.penalty;
     $("rulecard").hidden = false;
     acts.appendChild(btn("PULL IT AGAIN", "ghost", () => { S.pulls = 0; S.g = null; S.fails = 0; setPhase("cracker"); }));
   }

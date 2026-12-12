@@ -1,14 +1,14 @@
 // zip: registered as GAME.zip; play order is GAMES in index.html.
-const ZIP = { time: 15, timeStep: 5, timeMax: 30, tol: 7, tolStep: 2, sway: 9, swayStep: 2, start: 59, top: 44, slip: 4, grab: 6, vmax: 38, vStep: 8 };
-// magnified inset of the fly: source box (camX-6, 41, 12x20) drawn at 3x into (58, 14)
-const ZI = { x: 58, y: 14, s: 3, sw: 12, sy: 41, sh: 20 };
+const ZIP = { time: 15, timeStep: 5, timeMax: 30, tol: 14, tolStep: 2, sway: 9, swayStep: 2, start: 59, top: 44, slip: 4, grab: 6, vmax: 90, vStep: 8 };
+// magnified inset of the fly: source box (camX-6, 41, 12x27) drawn at 3x into (58, 10)
+const ZI = { x: 58, y: 10, s: 3, sw: 12, sy: 41, sh: 27 };
 function newZip() {
   return { type: "zip", y: ZIP.start, hold: false, left: easy(ZIP.time, ZIP.timeStep, ZIP.timeMax), started: false,
     tol: easy(ZIP.tol, ZIP.tolStep, 12), amp: ZIP.sway, vmax: easy(ZIP.vmax, ZIP.vStep, 70),
     v: 0, lastT: 0, snag: 0, snagMsg: "", miss: 0, drips: [], cv: Object.assign(document.createElement("canvas"), { width: 96, height: 96 }), result: null };
 }
 const camX = (g, t) => 48 + Math.round(Math.sin(t * 1.7) * g.amp);
-const flyX = (g, t) => camX(g, t) + Math.round(Math.sin(t * 3.3) * g.amp * 0.5 + Math.sin(t * 5.1) * 1.2);
+const flyX = (g, t) => camX(g, t) + Math.round(Math.sin(t * 3.3) * g.amp * 0.3 + Math.sin(t * 5.1) * 0.6);
 const toInset = (g, t, sx, sy) => [ZI.x + (sx - camX(g, t) + ZI.sw / 2) * ZI.s, ZI.y + (sy - ZI.sy) * ZI.s];
 const fromInset = (g, t, ix, iy) => [camX(g, t) - ZI.sw / 2 + (ix - ZI.x) / ZI.s, ZI.sy + (iy - ZI.y) / ZI.s];
 function drawZipGame(ctx, g, now) {
@@ -63,7 +63,7 @@ function drawZipHud(ctx, g, t, now) {
   text(ctx, "ZIP " + Math.round(Math.min(1, (ZIP.start - g.y) / (ZIP.start - ZIP.top)) * 100) + "%", 4, 4, C.w, 1, "l", C.k);
   if (!g.result) text(ctx, Math.ceil(Math.max(0, g.left)) + "S", 48, 2, g.left < 5 ? C.r : C.w, 2, "c", C.k);
   if (g.snag > 0 && !g.result) text(ctx, g.snagMsg, 76, 76, C.r, 1, "c", C.k);
-  else if (g.miss > 0 && !g.result) text(ctx, "MISSED IT", 76, 76, C.r, 1, "c", C.k);
+  else if (g.miss > 0 && !g.result) text(ctx, "TOUCH THE BOX", 76, 76, C.r, 1, "c", C.k);
   if (!g.hold && !g.result && g.snag <= 0 && Math.floor(t * 3) % 2) text(ctx, "GRAB THE ZIP", 48, 86, C.y, 1, "c", C.k);
   if (g.result) { ctx.fillStyle = "#000c"; ctx.fillRect(0, 36, 96, 13); text(ctx, g.result === "ok" ? "ZIPPED!" : "FLY DOWN!", 48, 38, g.result === "ok" ? C.g : C.r, 2, "c", C.k); }
 }
@@ -81,21 +81,22 @@ function updateZip(g, dt, now) {
 GAME.zip = {
   make: newZip,
   txt: { go: "ZIP UP FOR THE RULE ▶", title: "ZIP YOUR FLY IN THE PUB TOILET", ok: "ZIPPED!", again: "TRY AGAIN", label: "Wet jeans with an open fly in a grim pub toilet",
-    help: (g) => "Grab the zip in the close-up box and drag it up slowly to the belt. Go off the line or too fast and it snags. You have " + g.left + "s.",
+    help: (g) => "Put your finger in the close-up box and drag the zip up to the belt. Follow the sway: go off the line or too fast and it snags. You have " + g.left + "s.",
     fail: { time: ["FLY DOWN!", "Walk back out like that, so."] } },
   down(e) {
     const g = S.g; if (g.result) return;
-    const t = performance.now() / 1000, [x, y] = stagePt(e), [px, py] = toInset(g, t, flyX(g, t), g.y + 5);
+    const t = performance.now() / 1000, [x, y] = stagePt(e), [px] = toInset(g, t, flyX(g, t), 0);
     ac();
-    if (Math.abs(x - px) > ZIP.grab || Math.abs(y - py) > ZIP.grab + 2) { g.miss = 0.6; tone(200, 0.08, "square", 0.03); return; }
-    g.off = fromInset(g, t, x, y)[1] - g.y; g.trail = [[performance.now(), g.y]]; g.v = 0;
+    const inBox = x >= ZI.x - 4 && x <= ZI.x + ZI.sw * ZI.s + 4 && y >= ZI.y - 4 && y <= ZI.y + ZI.sh * ZI.s + 4;
+    if (!inBox) { g.miss = 0.6; tone(200, 0.08, "square", 0.03); return; }
+    g.off = fromInset(g, t, x, y)[1] - g.y; g.offX = x - px; g.trail = [[performance.now(), g.y]]; g.v = 0;
     g.started = true; g.hold = true; stage.setPointerCapture(e.pointerId);
   },
   move(e) {
     const g = S.g; if (!g.hold || g.result) return;
     const now = performance.now(), t = now / 1000, [x, y] = stagePt(e), [px] = toInset(g, t, flyX(g, t), 0);
     const snag = (msg) => { g.hold = false; g.snag = 0.7; g.snagMsg = msg; g.y = Math.min(ZIP.start, g.y + ZIP.slip); tone(160, 0.2, "sawtooth", 0.05, 0, 90); };
-    if (Math.abs(x - px) > g.tol) return snag("SNAGGED!");
+    if (Math.abs(x - px - g.offX) > g.tol) return snag("SNAGGED!");
     // speed over the last ~0.3 s, so touch jitter between events does not count as a fast pull
     const ny = fromInset(g, t, x, y)[1] - g.off;
     g.trail = g.trail.filter((p) => now - p[0] < 300); g.trail.push([now, Math.min(g.y, ny)]);

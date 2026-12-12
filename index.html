@@ -39,6 +39,7 @@ h1 span{display:block;color:#fff;text-shadow:3px 3px 0 #063}
 .chips button.done{background:var(--c);color:#000}
 footer{margin-top:22px;color:var(--dim);font-size:18px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 footer button{background:none;border:1px solid var(--line);color:var(--dim);padding:4px 10px;min-height:44px}
+footer .rev{flex-basis:100%;color:var(--yellow);border:2px solid var(--yellow);padding:8px 12px;text-align:center;text-decoration:none;min-height:44px}
 
 #pub{position:fixed;inset:0;z-index:5;background:#000;overflow-y:auto;display:none}
 #pub.open{display:block}
@@ -79,7 +80,7 @@ footer button{background:none;border:1px solid var(--line);color:var(--dim);padd
   <p class="progress" id="progress"></p>
   <div class="mapbox"><canvas id="map" aria-label="Map of the 12 pubs route"></canvas><div class="zoom"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">−</button></div><div class="maptip" id="maptip"></div></div>
   <div class="chips" id="chips" aria-label="Pubs"></div>
-  <footer><span>Stoneybatter → Christchurch<br>Map © OpenMapTiles © OpenStreetMap contributors</span><button id="reset" type="button">Reset crackers</button></footer>
+  <footer><span>Stoneybatter → Christchurch<br>Map © OpenMapTiles © OpenStreetMap contributors</span><button id="reset" type="button">Reset crackers</button><a class="rev" href="https://revolut.me/gregor44md" target="_blank" rel="noopener">Send me money on Revolut ▶</a></footer>
 </div>
 
 <section id="pub" aria-live="polite">

@@ -1,0 +1,294 @@
+// dome: registered as GAME.dome; play order is GAMES in index.html.
+// PS1-style software 3D, after the Red Line look: vertex snap, Gouraud light, affine textures, 15-bit colour with 4x4 Bayer dither, 15 fps.
+const DOME = { res: 144, fov: 1.0, ammo: 6, time: 30, speed: 140, blast: 9, pressLen: 9 };
+const R3 = (() => {
+  const N = DOME.res, buf = new Float32Array(N * N * 3), zb = new Float32Array(N * N);
+  const cv = Object.assign(document.createElement("canvas"), { width: N, height: N }), cx = cv.getContext("2d"), img = cx.createImageData(N, N);
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const cam = { x: 0, y: 2, z: 0, yaw: 0, pitch: 0.2, F: N / 2 / Math.tan(DOME.fov / 2) };
+  const light = (() => { const l = [-0.4, 0.8, -0.45], m = Math.hypot(...l); return l.map((v) => v / m); })();
+  let fogCol = [20, 24, 48], ambient = 0.45, fogNear = 60, fogFar = 260;
+  function view(x, y, z) {
+    const dx = x - cam.x, dy = y - cam.y, dz = z - cam.z, cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const x1 = dx * cy - dz * sy, z1 = dx * sy + dz * cy;
+    return [x1, dy * cp - z1 * sp, dy * sp + z1 * cp];
+  }
+  function project(x, y, z) {
+    const [vx, vy, vz] = view(x, y, z);
+    if (vz < 0.3) return null;
+    // vertex snap: whole screen pixels
+    return [Math.round(N / 2 + (vx / vz) * cam.F), Math.round(N / 2 - (vy / vz) * cam.F), vz];
+  }
+  function ray(sx, sy) {
+    const x1 = (sx - N / 2) / cam.F, y2 = -(sy - N / 2) / cam.F, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const y1 = y2 * cp + sp, z1 = -y2 * sp + cp, cy = Math.cos(cam.yaw), syw = Math.sin(cam.yaw);
+    const x = x1 * cy + z1 * syw, z = -x1 * syw + z1 * cy, m = Math.hypot(x, y1, z);
+    return [x / m, y1 / m, z / m];
+  }
+  function clear(top, bot, stars) {
+    for (let y = 0; y < N; y++) {
+      const k = y / N, r = lerp(top[0], bot[0], k), g = lerp(top[1], bot[1], k), b = lerp(top[2], bot[2], k);
+      for (let x = 0; x < N; x++) { const i = (y * N + x) * 3; buf[i] = r; buf[i + 1] = g; buf[i + 2] = b; zb[y * N + x] = 1e9; }
+    }
+    if (stars) for (let k = 0; k < 60; k++) { const x = Math.floor(hash(k, 3) * N), y = Math.floor(hash(k, 4) * N * 0.55), i = (y * N + x) * 3, v = 140 + hash(k, 5) * 115; buf[i] = buf[i + 1] = buf[i + 2] = v; }
+  }
+  function shade(col, n, vz) {
+    const l = Math.max(0, n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) * (1 - ambient) + ambient, f = clamp((vz - fogNear) / (fogFar - fogNear));
+    return [lerp(col[0] * l, fogCol[0], f), lerp(col[1] * l, fogCol[1], f), lerp(col[2] * l, fogCol[2], f)];
+  }
+  // one triangle: world points a,b,c, face colour, optional texture {w,h,d} with uvs; screen-linear (affine) interpolation like the PS1
+  function tri(a, b, c, col, n, tex, uv, glow) {
+    const p = [project(...a), project(...b), project(...c)];
+    if (!p[0] || !p[1] || !p[2]) return;
+    const cs = p.map((q) => glow ? [lerp(col[0], fogCol[0], clamp((q[2] - fogNear) / (fogFar - fogNear))), lerp(col[1], fogCol[1], clamp((q[2] - fogNear) / (fogFar - fogNear))), lerp(col[2], fogCol[2], clamp((q[2] - fogNear) / (fogFar - fogNear)))] : shade(col, n, q[2]));
+    const [p0, p1, p2] = p, area = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]);
+    if (area === 0) return;
+    const x0 = Math.max(0, Math.min(p0[0], p1[0], p2[0])), x1 = Math.min(N - 1, Math.max(p0[0], p1[0], p2[0]));
+    const y0 = Math.max(0, Math.min(p0[1], p1[1], p2[1])), y1 = Math.min(N - 1, Math.max(p0[1], p1[1], p2[1]));
+    if (x0 > x1 || y0 > y1 || x1 - x0 > 600) return;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const w0 = ((p1[0] - x) * (p2[1] - y) - (p1[1] - y) * (p2[0] - x)) / area, w1 = ((p2[0] - x) * (p0[1] - y) - (p2[1] - y) * (p0[0] - x)) / area, w2 = 1 - w0 - w1;
+      if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+      const z = w0 * p0[2] + w1 * p1[2] + w2 * p2[2], zi = y * N + x;
+      if (z >= zb[zi]) continue;
+      zb[zi] = z;
+      let r = w0 * cs[0][0] + w1 * cs[1][0] + w2 * cs[2][0], g = w0 * cs[0][1] + w1 * cs[1][1] + w2 * cs[2][1], bl = w0 * cs[0][2] + w1 * cs[1][2] + w2 * cs[2][2];
+      if (tex) {
+        const u = w0 * uv[0] + w1 * uv[2] + w2 * uv[4], v = w0 * uv[1] + w1 * uv[3] + w2 * uv[5];
+        const t = ((((v * tex.h) | 0) % tex.h + tex.h) % tex.h * tex.w + ((((u * tex.w) | 0) % tex.w) + tex.w) % tex.w) * 3;
+        if (tex.lit && tex.d[t] > 200) { r = tex.d[t]; g = tex.d[t + 1]; bl = tex.d[t + 2]; }
+        else { r *= tex.d[t] / 255; g *= tex.d[t + 1] / 255; bl *= tex.d[t + 2] / 255; }
+      }
+      const i = zi * 3; buf[i] = r; buf[i + 1] = g; buf[i + 2] = bl;
+    }
+  }
+  function quad(a, b, c, d, col, tex, rep = [1, 1], glow) {
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+    let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const m = Math.hypot(...n) || 1; n = n.map((v) => v / m);
+    const [ru, rv] = rep;
+    tri(a, b, c, col, n, tex, [0, 0, ru, 0, ru, rv], glow); tri(a, c, d, col, n, tex, [0, 0, ru, rv, 0, rv], glow);
+  }
+  // box centred at (x,y,z) with size (w,h,d), turned by yaw (and pitch/roll for falling things)
+  function box(x, y, z, w, h, d, col, o = {}) {
+    const cy = Math.cos(o.yaw || 0), sy = Math.sin(o.yaw || 0), cr = Math.cos(o.roll || 0), sr = Math.sin(o.roll || 0), cpi = Math.cos(o.pitch || 0), spi = Math.sin(o.pitch || 0);
+    const P = (px, py, pz) => {
+      let X = px * cr - py * sr, Y = px * sr + py * cr, Z = pz;
+      [Y, Z] = [Y * cpi - Z * spi, Y * spi + Z * cpi];
+      return [x + X * cy + Z * sy, y + Y, z - X * sy + Z * cy];
+    };
+    const hw = w / 2, hh = h / 2, hd = d / 2, v = [P(-hw, -hh, -hd), P(hw, -hh, -hd), P(hw, hh, -hd), P(-hw, hh, -hd), P(-hw, -hh, hd), P(hw, -hh, hd), P(hw, hh, hd), P(-hw, hh, hd)];
+    const t = o.tex, rs = o.rep || [1, 1];
+    quad(v[0], v[1], v[2], v[3], col, t, rs, o.glow); quad(v[5], v[4], v[7], v[6], col, t, rs, o.glow);
+    quad(v[4], v[0], v[3], v[7], col, o.sideTex || t, o.sideRep || rs, o.glow); quad(v[1], v[5], v[6], v[2], col, o.sideTex || t, o.sideRep || rs, o.glow);
+    if (!o.noTop) quad(v[3], v[2], v[6], v[7], o.top || col, null, [1, 1], o.glow);
+    quad(v[4], v[5], v[1], v[0], col, null, [1, 1], o.glow);
+  }
+  function blob(x, y, z, size, col) {
+    const p = project(x, y, z); if (!p) return;
+    const s = Math.min(5, Math.max(1, Math.round((size / p[2]) * cam.F)));
+    for (let yy = p[1] - s; yy <= p[1] + s; yy++) for (let xx = p[0] - s; xx <= p[0] + s; xx++) {
+      if (xx < 0 || yy < 0 || xx >= N || yy >= N || (xx - p[0]) ** 2 + (yy - p[1]) ** 2 > s * s + 1) continue;
+      const zi = yy * N + xx; if (p[2] > zb[zi]) continue;
+      const i = zi * 3, a = col[3] ?? 1; buf[i] = lerp(buf[i], col[0], a); buf[i + 1] = lerp(buf[i + 1], col[1], a); buf[i + 2] = lerp(buf[i + 2], col[2], a);
+    }
+  }
+  // 15-bit colour with ordered dither, then out to the canvas
+  function present(ctx) {
+    const d = img.data;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = (y * N + x) * 3, o = (y * N + x) * 4, th = (BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * 8.2;
+      d[o] = Math.min(255, Math.max(0, Math.round((buf[i] + th) / 8.226) * 8.226)); d[o + 1] = Math.min(255, Math.max(0, Math.round((buf[i + 1] + th) / 8.226) * 8.226));
+      d[o + 2] = Math.min(255, Math.max(0, Math.round((buf[i + 2] + th) / 8.226) * 8.226)); d[o + 3] = 255;
+    }
+    cx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, 0, 0, 96, 96);
+  }
+  const setFog = (c, a, n, f) => { fogCol = c; ambient = a; fogNear = n; fogFar = f; };
+  return { N, cam, project, ray, clear, tri, quad, box, blob, present, setFog };
+})();
+function domeTex(w, h, fn, lit) {
+  const d = new Uint8Array(w * h * 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = fn(x, y); d.set(c, (y * w + x) * 3); }
+  return { w, h, d, lit };
+}
+const DTEX = {
+  windows: domeTex(16, 16, (x, y) => (x % 4 === 0 || y % 4 === 0) ? [150, 140, 130] : hash(Math.floor(x / 4) * 7 + Math.floor(y / 4), 11) < 0.35 ? [255, 214, 130] : [60, 64, 80], true),
+  sand: domeTex(16, 16, (x, y) => { const v = 180 + hash(x, y + 50) * 50; return (x === 0 || y === 0) ? [140, 130, 110] : [v, v * 0.88, v * 0.7]; }),
+  curtain: domeTex(8, 8, (x) => x % 4 < 2 ? [60, 70, 140] : [44, 52, 110]),
+  flag: domeTex(32, 24, (x, y) => {
+    if ((y >= 3 && y <= 5) || (y >= 18 && y <= 20)) return [20, 60, 200];
+    const dx = x - 16, dy = y - 12, a = Math.abs(dx) * 0.87, r = Math.max(a + Math.abs(dy) * 0.5, Math.abs(dy));
+    const tri1 = dy > -5 && a * 1.15 < (dy + 5) * 0.67 && dy < 3, tri2 = dy < 5 && a * 1.15 < (5 - dy) * 0.67 && dy > -3;
+    return (tri1 || tri2) && !(r < 2.3) ? [20, 60, 200] : [235, 235, 240];
+  }),
+  wood: domeTex(8, 8, (x, y) => { const v = 120 + ((x * 3 + y) % 5) * 8; return [v, v * 0.6, v * 0.35]; }),
+};
+function newDome() {
+  return { type: "dome", t: 0, frame: -1, ammo: DOME.ammo, left: DOME.time, missiles: [], smoke: [], fx: [], santa: { x: -90, y: 38, z: 120, dead: false, vy: 0, spin: 0 }, flash: 0,
+    phase: "fight", pressT: 0, page: 0, aim: null, result: null };
+}
+function santaPos(t) {
+  return { x: Math.sin(t * 0.32) * 55, y: 44 + Math.sin(t * 0.9) * 7, z: 82 + Math.cos(t * 0.21) * 15 };
+}
+function drawSleigh(s, yaw, roll, pitch) {
+  const o = { yaw, roll, pitch }, fx = Math.sin(yaw), fz = Math.cos(yaw), at = (f, u = 0, side = 0) => [s.x + fx * f + fz * side, s.y + u, s.z + fz * f - fx * side];
+  R3.box(...at(0, 0), 3.4, 1.4, 5, [200, 20, 20], o);
+  R3.box(...at(0, -1.1, -1.1), 0.3, 0.3, 6, [230, 190, 60], o); R3.box(...at(0, -1.1, 1.1), 0.3, 0.3, 6, [230, 190, 60], o);
+  R3.box(...at(-1.2, 1.3), 2, 1.6, 1.4, [200, 30, 30], o); R3.box(...at(-1.2, 2.5), 1.1, 1.1, 1.1, [255, 200, 170], o);
+  R3.box(...at(-0.9, 2.2), 1.2, 0.9, 0.5, [250, 250, 250], o); R3.box(...at(-1.2, 3.3), 1.2, 0.6, 1.2, [210, 20, 20], { ...o });
+  R3.box(...at(-2.2, 1.4), 1.8, 1.8, 1.8, [120, 80, 40], o);
+  for (let k = 0; k < 4; k++) {
+    const f = 5 + Math.floor(k / 2) * 4.5, side = k % 2 ? 1.2 : -1.2, bob = Math.sin(s.t * 12 + k) * 0.4;
+    R3.box(...at(f, bob, side), 0.9, 1.1, 2.4, [130, 80, 40], o); R3.box(...at(f + 1.4, bob + 0.9, side), 0.7, 0.7, 0.9, [140, 90, 45], o);
+    R3.box(...at(f + 1.3, bob + 1.6, side), 0.15, 0.8, 0.15, [220, 200, 160], o);
+    if (k === 3) R3.blob(...at(f + 1.9, bob + 0.9, side), 0.35, [255, 30, 30]);
+  }
+}
+function renderFight(g) {
+  const t = g.t, cam = R3.cam;
+  Object.assign(cam, { x: Math.sin(t * 0.7) * 0.15, y: 2 + Math.sin(t * 1.1) * 0.08, z: 0, yaw: 0, pitch: 0.2 });
+  R3.setFog([22, 26, 52], 0.42, 70, 300);
+  R3.clear([6, 8, 26], [40, 40, 70], true);
+  R3.blob(-60, 120, 300, 9, [240, 240, 220]);
+  // ground in small tiles so the affine warp stays small, like PS1 games did
+  for (let gx = -12; gx < 12; gx += 4) R3.quad([gx, 0, 10], [gx + 4, 0, 10], [gx + 4, 0, 2], [gx, 0, 2], [110, 100, 90], DTEX.sand, [0.4, 0.8]);
+  for (let gz = 10; gz < 250; gz += 20) for (let gx = -150; gx < 150; gx += 20) R3.quad([gx, 0, gz + 20], [gx + 20, 0, gz + 20], [gx + 20, 0, gz], [gx, 0, gz], [110, 100, 90], DTEX.sand, [2, 2]);
+  for (let k = 0; k < 34; k++) {
+    const bx = -140 + hash(k, 21) * 280, bz = 100 + hash(k, 22) * 150, w = 10 + hash(k, 23) * 14, h = 8 + hash(k, 24) * 30;
+    R3.box(bx, h / 2, bz, w, h, w, [170, 160, 150], { tex: DTEX.windows, rep: [Math.round(w / 6), Math.round(h / 6)], top: [70, 70, 80] });
+  }
+  // launcher battery in the foreground
+  R3.box(4.6, 0.7, 8, 2.6, 1.6, 2.4, [150, 160, 120], { pitch: -0.5 });
+  for (let k = 0; k < 6; k++) R3.box(3.9 + (k % 3) * 0.7, 1.1 + Math.floor(k / 3) * 0.6, 7.3, 0.45, 0.45, 0.3, k < DOME.ammo - g.ammo ? [20, 20, 20] : [180, 180, 170], { pitch: -0.5 });
+  const s = g.santa;
+  if (s.y > -5) {
+    const fy = s.dead ? s.spin : 0, yaw = s.dead ? s.spin * 0.6 : Math.atan2(s.vx || 1, s.vz || 0);
+    drawSleigh({ ...s, t }, yaw, s.dead ? s.spin : 0, fy * 0.3);
+  }
+  for (const p of g.smoke) R3.blob(p.x, p.y, p.z, p.s, p.c);
+  for (const m of g.missiles) { R3.blob(m.x, m.y, m.z, 0.5, [255, 255, 255]); R3.blob(m.x - m.dx * 1.2, m.y - m.dy * 1.2, m.z - m.dz * 1.2, 0.7, [255, 180, 60]); }
+  for (const f of g.fx) R3.blob(f.x, f.y, f.z, f.s, f.c);
+}
+function renderPress(g) {
+  const t = g.pressT, cam = R3.cam, talk = Math.floor(t * 8) % 2;
+  Object.assign(cam, { x: Math.sin(t * 0.6) * 0.1, y: 1.6 + Math.sin(t * 0.9) * 0.03, z: -6.5 + Math.min(1.2, t * 0.12), yaw: Math.sin(t * 0.4) * 0.02, pitch: 0.02 });
+  R3.setFog([30, 30, 40], 0.55, 20, 60);
+  R3.clear([30, 34, 70], [20, 22, 40], false);
+  R3.quad([-6, 0, 3], [6, 0, 3], [6, 5, 3], [-6, 5, 3], [120, 130, 200], DTEX.curtain, [12, 1]);
+  R3.quad([-6, 0, -8], [6, 0, -8], [6, 0, 3], [-6, 0, 3], [70, 50, 50], null);
+  for (const fx of [-2.4, 2.4]) { R3.box(fx, 1.6, 2.4, 0.08, 3.2, 0.08, [200, 180, 80]); R3.quad([fx + 0.05, 3.1, 2.38], [fx + 1.5 * Math.sign(fx || 1), 3.1 - Math.sin(t * 2 + fx) * 0.04, 2.38], [fx + 1.5 * Math.sign(fx || 1), 2.1 - Math.sin(t * 2 + fx) * 0.04, 2.38], [fx + 0.05, 2.1, 2.38], [255, 255, 255], DTEX.flag, [1, 1]); }
+  // the speaker
+  const nod = Math.sin(t * 3) * 0.05;
+  R3.box(0, 1.35, 1.2, 1.1, 1.2, 0.5, [30, 34, 48]);
+  R3.box(0, 1.45, 0.94, 0.28, 0.8, 0.04, [240, 240, 240]); R3.box(0, 1.4, 0.92, 0.12, 0.7, 0.04, [40, 60, 150]);
+  R3.box(0, 2.25, 1.2, 0.5, 0.6, 0.5, [225, 175, 145], { pitch: nod });
+  R3.box(0, 2.58, 1.25, 0.52, 0.12, 0.5, [200, 200, 205]); R3.box(-0.26, 2.35, 1.25, 0.06, 0.35, 0.45, [190, 190, 195]); R3.box(0.26, 2.35, 1.25, 0.06, 0.35, 0.45, [190, 190, 195]);
+  R3.box(-0.11, 2.32, 0.94, 0.08, 0.05, 0.02, [20, 20, 20]); R3.box(0.11, 2.32, 0.94, 0.08, 0.05, 0.02, [20, 20, 20]);
+  R3.box(0, 2.1 - (talk ? 0.02 : 0), 0.94, 0.16, talk ? 0.08 : 0.03, 0.02, [90, 30, 30]);
+  const wave = Math.sin(t * 2.5) * 0.3;
+  R3.box(-0.75, 1.55, 0.9, 0.25, 0.8, 0.25, [30, 34, 48], { roll: 0.5 + wave, pitch: -0.6 }); R3.box(-1.0, 1.95 + wave * 0.4, 0.6, 0.2, 0.2, 0.2, [225, 175, 145]);
+  R3.box(0.7, 1.4, 1.0, 0.25, 0.8, 0.25, [30, 34, 48], { roll: -0.2 });
+  // podium with a seal
+  R3.box(0, 0.6, 0.3, 1.4, 1.2, 0.8, [110, 70, 40], { tex: DTEX.wood, rep: [3, 2] });
+  R3.blob(0, 0.75, -0.11, 0.22, [230, 200, 90]); R3.blob(0, 0.75, -0.12, 0.13, [40, 60, 150]);
+  R3.box(-0.2, 1.3, 0.1, 0.06, 0.3, 0.06, [30, 30, 30], { roll: 0.2 }); R3.box(0.2, 1.3, 0.1, 0.06, 0.3, 0.06, [30, 30, 30], { roll: -0.2 });
+}
+const PRESS_LINES = [["WE HAVE SUCCESSFULLY", "PUT A STOP TO THE"], ["TERRORIST THREAT TO", "THIS GLORIOUS NATION."]];
+function drawDome(ctx, g, now) {
+  const f = Math.floor(g.t * 15);
+  if (f !== g.frame) { g.frame = f; if (g.phase === "press") renderPress(g); else renderFight(g); }
+  R3.present(ctx);
+  if (g.flash > 0) { ctx.fillStyle = `rgba(255,240,200,${Math.min(1, g.flash * 2).toFixed(2)})`; ctx.fillRect(0, 0, 96, 96); }
+  if (g.phase === "press") {
+    if (hash(Math.floor(g.pressT * 6), 77) < 0.12) { ctx.fillStyle = "#fff8"; ctx.fillRect(0, 0, 96, 96); }
+    ctx.fillStyle = "#c00"; ctx.fillRect(0, 2, 22, 7); text(ctx, "LIVE", 11, 3, C.w, 1, "c");
+    ctx.fillStyle = "#123a"; ctx.fillRect(0, 60, 64, 9); ctx.fillStyle = "#26c"; ctx.fillRect(0, 60, 3, 9); text(ctx, "B. NETANYAHU", 6, 62, C.w, 1, "l");
+    const page = PRESS_LINES[Math.min(PRESS_LINES.length - 1, Math.floor(g.pressT / (DOME.pressLen / 2)))], chars = Math.floor((g.pressT % (DOME.pressLen / 2)) * 18);
+    ctx.fillStyle = "#000c"; ctx.fillRect(0, 74, 96, 16);
+    let n = chars; page.forEach((l, i) => { const s = l.slice(0, Math.max(0, n)); n -= l.length; text(ctx, s, 48 - textW(l) / 2, 76 + i * 7, C.y, 1, "l", C.k); });
+    if (g.pressT > 2) text(ctx, "TAP TO SKIP", 94, 91, "#888", 1, "r");
+    return;
+  }
+  // HUD: radar style
+  ctx.fillStyle = "#000a"; ctx.fillRect(0, 0, 96, 9);
+  text(ctx, "IRON DOME", 2, 2, "#3f6", 1, "l", C.k);
+  for (let k = 0; k < DOME.ammo; k++) { ctx.fillStyle = k < g.ammo ? "#3f6" : "#244"; ctx.fillRect(46 + k * 4, 2, 3, 5); }
+  if (!g.result) text(ctx, Math.ceil(Math.max(0, g.left)) + "S", 94, 2, g.left < 8 ? C.r : "#3f6", 1, "r", C.k);
+  const s = g.santa, p = R3.project(s.x, s.y + 1, s.z);
+  if (p && !s.dead && !g.result) {
+    const x = (p[0] / R3.N) * 96, y = (p[1] / R3.N) * 96;
+    ctx.strokeStyle = Math.floor(g.t * 6) % 2 ? "#3f6" : "#1a3"; ctx.lineWidth = 0.5; ctx.strokeRect(Math.round(x) - 5.5, Math.round(y) - 5.5, 11, 11);
+    text(ctx, "TGT", Math.round(x) + 7, Math.round(y) - 6, "#3f6", 1, "l", C.k);
+  }
+  if (g.aim && !g.result) { const [ax, ay] = g.aim; ctx.fillStyle = "#3f6"; ctx.fillRect(ax - 3, ay, 2, 1); ctx.fillRect(ax + 2, ay, 2, 1); ctx.fillRect(ax, ay - 3, 1, 2); ctx.fillRect(ax, ay + 2, 1, 2); }
+  if (g.t < 3 && !g.result) text(ctx, "TAP TO INTERCEPT", 48, 86, C.y, 1, "c", C.k);
+  if (s.dead && g.phase === "fight") text(ctx, "TARGET DOWN", 48, 40, "#3f6", 2, "c", C.k);
+  if (g.result === "through") { ctx.fillStyle = "#000c"; ctx.fillRect(0, 36, 96, 13); text(ctx, "HE GOT THROUGH", 48, 40, C.r, 1, "c", C.k); }
+}
+function domeFire(g, sx, sy) {
+  if (g.ammo <= 0 || g.santa.dead || g.result || g.phase !== "fight") return;
+  ac();
+  const d = R3.ray((sx / 96) * R3.N, (sy / 96) * R3.N), s = g.santa, c = R3.cam;
+  const dist = Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z), tx = c.x + d[0] * dist, ty = c.y + d[1] * dist, tz = c.z + d[2] * dist;
+  const st = [4.6, 1.8, 7.5], L = Math.hypot(tx - st[0], ty - st[1], tz - st[2]);
+  g.ammo--; g.aim = [sx, sy];
+  g.missiles.push({ x: st[0], y: st[1], z: st[2], dx: (tx - st[0]) / L, dy: (ty - st[1]) / L, dz: (tz - st[2]) / L, left: L });
+  noise(0.4, 0.25, 900); tone(220, 0.4, "sawtooth", 0.04, 0, 900);
+}
+function domeBoom(g, x, y, z, big) {
+  for (let k = 0; k < (big ? 40 : 14); k++) {
+    const a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI - Math.PI / 2, sp = (big ? 18 : 10) * (0.4 + Math.random());
+    g.fx.push({ x, y, z, vx: Math.cos(a) * Math.cos(b) * sp, vy: Math.sin(b) * sp, vz: Math.sin(a) * Math.cos(b) * sp, s: big ? 1.6 : 1, life: 0.6 + Math.random() * 0.6, c: [255, 160 + Math.random() * 90, 40] });
+  }
+  if (big) for (let k = 0; k < 14; k++) g.fx.push({ x, y, z, vx: (Math.random() - 0.5) * 30, vy: Math.random() * 10, vz: (Math.random() - 0.5) * 30, s: 0.7, life: 2.5, grav: 1, c: [[220, 30, 30], [40, 160, 60], [240, 220, 60]][k % 3] });
+  g.flash = big ? 0.5 : 0.15;
+  noise(big ? 0.8 : 0.3, big ? 0.5 : 0.25, big ? 400 : 1200); tone(60, big ? 0.6 : 0.2, "sawtooth", 0.07, 0, 30);
+}
+function updateDome(g, dt) {
+  g.t += dt; g.flash = Math.max(0, g.flash - dt);
+  for (const p of g.smoke) { p.life -= dt; p.y += dt * 1.5; p.s += dt * 0.8; }
+  g.smoke = g.smoke.filter((p) => p.life > 0);
+  for (const f of g.fx) { f.life -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; if (f.grav) f.vy -= 25 * dt; else { f.vx *= 0.92; f.vy *= 0.92; f.vz *= 0.92; } }
+  g.fx = g.fx.filter((f) => f.life > 0);
+  if (g.phase === "press") { g.pressT += dt; if (g.pressT >= DOME.pressLen + 1 && !g.result) endGame("ok"); return; }
+  const s = g.santa;
+  if (s.dead) {
+    s.vy -= 20 * dt; s.y += s.vy * dt; s.spin += dt * 3; s.x += (s.vx || 0) * dt * 0.3;
+    if (Math.random() < dt * 30) g.smoke.push({ x: s.x, y: s.y, z: s.z, s: 1.2, life: 1.5, c: [60, 60, 60, 0.8] }), g.fx.push({ x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, s: 0.9, life: 0.3, c: [255, 140, 30] });
+    if (s.y < -4 && !s.boom) { s.boom = true; domeBoom(g, s.x, 0, s.z, true); }
+    if ((g.deadT = (g.deadT || 0) + dt) > 3.2) { g.phase = "press"; g.frame = -1; tone(880, 0.1, "square", 0.03); }
+    return;
+  }
+  if (g.result) return;
+  g.left -= dt;
+  const p = santaPos(g.t), q = santaPos(g.t + 0.05);
+  Object.assign(s, p, { vx: (q.x - p.x) / 0.05, vz: (q.z - p.z) / 0.05 });
+  for (const m of g.missiles) {
+    const step = Math.min(m.left, DOME.speed * dt);
+    m.x += m.dx * step; m.y += m.dy * step; m.z += m.dz * step; m.left -= step;
+    if (m.z > 14 && Math.random() < 0.9) g.smoke.push({ x: m.x, y: m.y, z: m.z, s: 0.5, life: 1.6, c: [200, 200, 205, 0.7] });
+    const near = Math.hypot(m.x - s.x, m.y - s.y, m.z - s.z) < DOME.blast;
+    if (near || m.left <= 0) {
+      m.done = true; domeBoom(g, m.x, m.y, m.z, false);
+      if (near && !s.dead) { s.dead = true; s.vy = 4; domeBoom(g, s.x, s.y, s.z, true); }
+    }
+  }
+  g.missiles = g.missiles.filter((m) => !m.done);
+  if (!s.dead && (g.left <= 0 || (g.ammo <= 0 && !g.missiles.length))) endGame("through");
+}
+GAME.dome = {
+  make: newDome,
+  hires: 3,
+  txt: { go: "MAN THE IRON DOME FOR THE RULE ▶", title: "SHOOT SANTA DOWN", ok: "THREAT NEUTRALISED.", again: "RELOAD", label: "A PS1-style night sky over a city with Santa's sleigh and a missile battery",
+    help: () => "Tap the sky to fire an interceptor at that point. Santa moves fast: aim ahead of him. " + DOME.ammo + " interceptors, " + DOME.time + "s.",
+    fail: { through: ["HE GOT THROUGH!", "The presents were delivered. Disgrace."] } },
+  down(e) {
+    const g = S.g; if (g.result) return;
+    const [x, y] = stagePt(e);
+    if (g.phase === "press") { if (g.pressT > 2) { g.pressT = DOME.pressLen + 1; } return; }
+    domeFire(g, x, y);
+  },
+  update: updateDome,
+  draw: drawDome,
+};

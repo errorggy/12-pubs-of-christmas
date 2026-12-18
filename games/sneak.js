@@ -1,41 +1,39 @@
 // sneak: registered as GAME.sneak; play order is GAMES in index.html.
 // Bouncer cycle: look -> turn (still watching) -> away -> glance (warning) -> look. A tap or a friend still crossing while he watches bars everyone.
 const SNEAK = { n: 6, dash: 0.5, look: [1.2, 2.6], turn: 0.3, away: [0.9, 2.0], glance: 0.45, door: 72, bx: 50 };
-const FRIEND_COLS = [C.g, C.b, C.y, C.r, C.w, C.orange];
+const FRIENDS = [
+  { top: C.g, outfit: "jumper", hat: "santa", hair: "#963" },
+  { top: C.b, hairStyle: "long", hair: "#fc6", legs: "#223" },
+  { top: "#a5c", hairStyle: "curly", hair: "#222", glasses: true },
+  { top: C.r, outfit: "jumper", hairStyle: "bald", hair: "#963", beard: true },
+  { top: "#0aa", hat: "beanie", hatCol: C.orange, hair: "#c42" },
+  { top: C.orange, hairStyle: "bun", hair: "#531", outfit: "dress", legs: "#222" },
+];
 function newSneak() {
   return { type: "sneak", state: "look", st: 1.5, sent: 0, inside: 0, dash: [], caught: 0, result: null };
 }
 const sneakWatching = (g) => g.state === "look" || g.state === "turn";
 const queueX = (k) => 38 - k * 7;
-function drawFriend(ctx, x, y, col, step, tiptoe) {
-  const P = pen(ctx, Math.round(x), Math.round(y) - (tiptoe ? 1 : 0), 2);
-  P.r(0, -9, 3, 2, "#432"); P.r(0, -7, 3, 2, C.skin); P.r(0, -5, 3, 3, col);
-  P.r(step ? -1 : 0, -2, 1, 2, "#223"); P.r(step ? 3 : 2, -2, 1, 2, "#223");
+function drawFriend(ctx, x, y, f, step, tiptoe, mood, now) {
+  drawFolk(ctx, x, y, { ...f, step, tiptoe, arms: tiptoe ? "up" : "down", mood }, 1, now);
 }
 function drawSneak(ctx, g, now) {
   const t = now / 1000, P = pen(ctx, 0, 0), tick = Math.floor(t * 8);
   backdrop(ctx, t);
   // pub front and door
   P.r(58, 20, 38, 64, "#3b1d0e"); P.r(58, 20, 38, 3, "#6a3a1a"); P.r(60, 24, 34, 8, "#1a3a1a"); text(ctx, "PUB", 77, 26, C.gold, 1, "c");
-  P.r(66, 46, 14, 38, "#ffcc66"); P.r(66, 46, 14, 2, "#a0602a"); P.d(66, 48, 14, 36, "#ffe7a8");
+  P.r(68, 46, 14, 38, "#ffcc66"); P.r(68, 46, 14, 2, "#a0602a"); P.d(68, 48, 14, 36, "#ffe7a8"); P.r(66, 44, 18, 2, "#6a3a1a");
   P.r(84, 40, 9, 14, "#ffcc66"); P.r(88, 40, 1, 14, "#3b1d0e"); P.r(84, 47, 9, 1, "#3b1d0e");
   ctx.fillStyle = "#222"; ctx.fillRect(0, 84, 96, 12); ctx.fillStyle = "#444"; ctx.fillRect(0, 84, 96, 1);
   // queue, then friends crossing
-  for (let k = g.sent; k < SNEAK.n; k++) drawFriend(ctx, queueX(k - g.sent), 84, FRIEND_COLS[k], g.caught ? 0 : (tick + k) % 8 === 0, false);
-  for (const d of g.dash) drawFriend(ctx, lerp(queueX(0), SNEAK.door, clamp(d.k)), 84, FRIEND_COLS[d.i], tick % 2, true);
+  const mood = g.caught ? "cry" : g.result === "ok" ? "happy" : "smile";
+  for (let k = SNEAK.n - 1; k >= g.sent; k--) drawFriend(ctx, queueX(k - g.sent), 84, FRIENDS[k], 0, false, mood, now);
+  for (const d of g.dash) drawFriend(ctx, lerp(queueX(0), SNEAK.door, clamp(d.k)), 84, FRIENDS[d.i], tick % 2, true, "shock", now);
   // bouncer: faces the queue when watching, back turned on his phone when away
-  const B = pen(ctx, SNEAK.bx, 0), watch = sneakWatching(g) || g.caught, glance = g.state === "glance";
-  B.r(-7, 50, 14, 22, "#111"); B.r(-8, 52, 2, 16, "#111"); B.r(6, 52, 2, 16, "#111"); B.r(-6, 72, 5, 12, "#1a1a2a"); B.r(1, 72, 5, 12, "#1a1a2a");
-  B.r(-4, 38, 9, 12, C.skin2); B.r(-4, 37, 9, 2, "#222");
-  if (watch) {
-    B.r(-5, 42, 4, 2, C.k); B.r(-3, 42, 1, 1, g.caught ? C.r : C.w); B.r(-4, 47, 4, 1, g.caught ? C.dr : "#733");
-    B.r(-1, 52, 2, 3, "#ddd");
-  } else {
-    B.r(-4, 39, 9, 9, "#222");
-    if (glance) { B.r(-5, 42, 2, 2, C.k); B.p(-5, 42, C.w); }
-    B.r(5, 54, 4, 6, "#333"); B.r(6, 55, 2, 4, "#7cf");
-    ctx.fillStyle = "#7cf3"; ctx.fillRect(SNEAK.bx + 4, 50, 8, 12);
-  }
+  const watch = sneakWatching(g) || g.caught, glance = g.state === "glance";
+  drawFolk(ctx, SNEAK.bx, 84, { outfit: "suit", top: "#181818", sleeve: "#181818", legs: "#14141e", hairStyle: "bald", hair: "#333", skin: "#d9a57a", skin2: "#b07a55",
+    earpiece: true, arms: watch ? "cross" : "down", back: !watch, glance, mood: g.caught ? "angry" : "smile" }, 2, now);
+  if (!watch) { ctx.fillStyle = "#7cf4"; ctx.fillRect(SNEAK.bx + 10, 36, 10, 20); ctx.fillStyle = "#333"; ctx.fillRect(SNEAK.bx + 12, 44, 4, 7); ctx.fillStyle = "#7cf"; ctx.fillRect(SNEAK.bx + 13, 45, 2, 5); }
   if (glance && tick % 2) text(ctx, "!", SNEAK.bx - 2, 28, C.y, 2, "c", C.k);
   if (g.caught) text(ctx, "OI!", SNEAK.bx - 4, 26, C.r, 2, "c", C.k);
   ctx.fillStyle = "#000a"; ctx.fillRect(2, 2, 40, 9); text(ctx, "IN " + g.inside + "/" + SNEAK.n, 4, 4, C.w, 1, "l", C.k);

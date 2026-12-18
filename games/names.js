@@ -1,11 +1,14 @@
 // names: registered as GAME.names; play order is GAMES in index.html.
-const NAMES = { show: 4, shuffle: 1.4, slots: [18, 48, 78], headY: 40, chipY: 86, drop: 14,
+const NAMES = { show: 4, shuffle: 1.4, slots: [18, 48, 78], headY: 34, chipY: 86, drop: 14,
   pool: ["AOIFE", "DECLAN", "NIAMH", "CIARAN", "SINEAD", "ROISIN", "ORLA", "FERGAL", "EOIN", "CLARE", "BARRY", "SEAN"],
   hair: ["#222", "#963", "#fc6", "#c42", "#aaa"], shirt: ["#36f", "#c22", "#2a6", "#a5c", "#f80", "#0aa"] };
 function pickN(arr, n) { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); }
 function newNames() {
-  const names = pickN(NAMES.pool, 3), hair = pickN(NAMES.hair, 3), shirt = pickN(NAMES.shirt, 3), extras = pickN(["glasses", "beard", "bun", "none"], 3);
-  const people = names.map((name, i) => ({ name, hair: hair[i], shirt: shirt[i], extra: extras[i], from: i, to: i }));
+  const names = pickN(NAMES.pool, 3), hair = pickN(NAMES.hair, 3), shirt = pickN(NAMES.shirt, 3), styles = pickN(["short", "long", "bun", "bald", "curly"], 3);
+  const extras = pickN(["glasses", "beard", "mustache", "none"], 3), outfits = pickN(["shirt", "jumper", "suit", "plain", "dress"], 3);
+  const hatAt = Math.random() < 0.5 ? Math.floor(Math.random() * 3) : -1;
+  const people = names.map((name, i) => ({ name, from: i, to: i,
+    look: { hair: hair[i], top: shirt[i], sleeve: shirt[i], hairStyle: styles[i], outfit: outfits[i], [extras[i]]: true, hat: i === hatAt ? "santa" : null, badge: true } }));
   const order = pickN([0, 1, 2], 3);
   if (order.every((v, i) => v === i)) order.push(order.shift());
   order.forEach((slot, i) => (people[i].to = slot));
@@ -13,15 +16,8 @@ function newNames() {
   return { type: "names", phase: "show", t: NAMES.show, people, chips, drag: -1, dx: 0, dy: 0, result: null };
 }
 const personX = (g, p) => g.phase === "show" ? NAMES.slots[p.from] : g.phase === "shuffle" ? lerp(NAMES.slots[p.from], NAMES.slots[p.to], clamp(1 - g.t / NAMES.shuffle)) : NAMES.slots[p.to];
-function drawColleague(ctx, x, p, hop) {
-  const P = pen(ctx, Math.round(x), NAMES.headY - hop, 2);
-  P.r(-6, 9, 12, 14, p.shirt); P.r(-1, 9, 2, 3, "#fff");
-  P.r(-4, 0, 8, 9, C.skin);
-  P.r(-4, -1, 8, 2, p.hair); P.r(-5, 0, 1, 4, p.hair); P.r(4, 0, 1, 4, p.hair);
-  if (p.extra === "bun") P.r(-2, -3, 4, 2, p.hair);
-  P.p(-2, 4, C.k); P.p(1, 4, C.k); P.r(-1, 7, 2, 1, "#a44");
-  if (p.extra === "glasses") { P.r(-3, 3, 3, 3, "#000"); P.r(1, 3, 3, 3, "#000"); P.p(-2, 4, "#8cf"); P.p(2, 4, "#8cf"); P.p(0, 4, "#000"); }
-  if (p.extra === "beard") { P.r(-4, 6, 8, 3, p.hair); P.r(-1, 7, 2, 1, "#a44"); }
+function drawColleague(ctx, x, p, hop, mood, now) {
+  drawFolk(ctx, x, 100 - hop, { ...p.look, mood }, 2, now);
 }
 function chipBox(ctx, name, x, y, col) {
   const w = textW(name) + 4;
@@ -32,10 +28,11 @@ function chipBox(ctx, name, x, y, col) {
 function drawNames(ctx, g, now) {
   const t = now / 1000, tick = Math.floor(t * 8);
   backdrop(ctx, t);
-  ctx.fillStyle = "#3a1d2a"; ctx.fillRect(0, 76, 96, 20);
   ctx.fillStyle = C.gold; for (let x = 2; x < 96; x += 8) ctx.fillRect(x, 13 + ((x / 8) % 2), 2, 2);
   text(ctx, "WORK XMAS PARTY", 48, 4, C.y, 1, "c", C.k);
-  g.people.forEach((p) => drawColleague(ctx, personX(g, p), p, g.phase === "shuffle" && tick % 2 ? 1 : 0));
+  const mood = g.result === "ok" ? "happy" : g.result ? "angry" : "smile";
+  g.people.forEach((p) => drawColleague(ctx, personX(g, p), p, g.phase === "shuffle" && tick % 2 ? 1 : 0, mood, now));
+  ctx.fillStyle = "#5a3416"; ctx.fillRect(0, 78, 96, 18); ctx.fillStyle = "#7a4a22"; ctx.fillRect(0, 78, 96, 2);
   if (g.phase === "show") {
     g.people.forEach((p) => chipBox(ctx, p.name, NAMES.slots[p.from], NAMES.headY - 8, C.w));
     text(ctx, "REMEMBER! " + Math.ceil(g.t), 48, 86, C.w, 1, "c", C.k);

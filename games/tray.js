@@ -23,13 +23,13 @@ function drawTray(ctx, g, now) {
   const t = now / 1000, P = pen(ctx, 0, 0);
   backdrop(ctx, t);
   ctx.fillStyle = "#5a3416"; ctx.fillRect(0, 84, 96, 12); ctx.fillStyle = "#7a4a22"; ctx.fillRect(0, 84, 96, 1);
-  // waiter: white shirt, black waistcoat, bow tie
-  P.r(72, 30, 24, 54, "#eee"); P.r(76, 34, 20, 50, C.k); P.r(82, 26, 8, 6, C.skin); P.r(80, 12, 13, 15, C.skin);
-  P.r(79, 9, 15, 5, "#222"); P.p(83, 18, C.k); P.p(89, 18, C.k); P.r(84, 22, 4, 1, C.dr);
-  P.r(83, 31, 6, 2, C.k); P.p(86, 32, C.r);
+  const tense = Math.abs(g.d) > TRAY.lim * 0.6;
+  drawFolk(ctx, 80, 84, { outfit: "waistcoat", top: "#1a1a1a", sleeve: "#f2f2f2", legs: "#1a1a1a", hairStyle: "slick", hair: "#2a1a10", mustache: true, arms: "one", mood: g.result === "spill" ? "shock" : tense ? "angry" : "smile" }, 2, now);
+  P.r(89, 50, 4, 14, C.w); P.r(89, 63, 4, 1, "#bbb");
   const a = trayAng(g), hx = Math.round(TRAY.cx + g.h), hy = TRAY.y + 3;
-  // forearm from the elbow to the hand under the tray
-  P.ln(74, 62, hx + 2, hy + 1, "#eee", 4); P.r(hx - 2, hy - 1, 6, 3, C.skin);
+  // arm from his shoulder to the hand under the tray, with a cuff
+  P.ln(68, 42, 64, 58, "#f2f2f2", 4); P.ln(64, 60, hx + 3, hy, "#f2f2f2", 4); P.ln(64, 62, hx + 4, hy + 3, "#ccc", 1);
+  P.r(hx + 3, hy - 1, 2, 4, "#ccc"); P.r(hx - 3, hy - 1, 7, 3, C.skin); P.r(hx - 3, hy + 1, 7, 1, C.skin2);
   const ends = [trayPt(g, -TRAY.half), trayPt(g, TRAY.half)];
   P.ln(ends[0][0], ends[0][1], ends[1][0], ends[1][1], "#bbc", 2); P.ln(ends[0][0], ends[0][1] + 1, ends[1][0], ends[1][1] + 1, "#778", 1);
   // taken pints on the table, then pints on the tray, then the one in the hand

@@ -266,94 +266,51 @@ function renderAfter(g) {
 function renderPress(g) {
   const t = g.pressT, cam = R3.cam, talk = Math.floor(t * 8) % 2;
   cam.F = cam.baseF ?? cam.F;
-  Object.assign(cam, { x: Math.sin(t * 0.6) * 0.1, y: 1.6 + Math.sin(t * 0.9) * 0.03, z: -6.5 + Math.min(1.2, t * 0.12), yaw: Math.sin(t * 0.4) * 0.02, pitch: 0.02 });
+  Object.assign(cam, { x: Math.sin(t * 0.6) * 0.08 - 0.1, y: 1.9 + Math.sin(t * 0.9) * 0.03, z: -3.6 + Math.min(0.8, t * 0.06), yaw: Math.sin(t * 0.4) * 0.02, pitch: 0.06 });
   R3.setFog([30, 30, 40], 0.55, 20, 60);
   R3.clear([30, 34, 70], [20, 22, 40], false);
   R3.quad([-6, 0, 3], [6, 0, 3], [6, 5, 3], [-6, 5, 3], [120, 130, 200], DTEX.curtain, [12, 1]);
   R3.quad([-6, 0, -8], [6, 0, -8], [6, 0, 3], [-6, 0, 3], [70, 50, 50], null);
   for (const fx of [-2.4, 2.4]) { R3.box(fx, 1.6, 2.4, 0.08, 3.2, 0.08, [200, 180, 80]); R3.quad([fx + 0.05, 3.1, 2.38], [fx + 1.5 * Math.sign(fx || 1), 3.1 - Math.sin(t * 2 + fx) * 0.04, 2.38], [fx + 1.5 * Math.sign(fx || 1), 2.1 - Math.sin(t * 2 + fx) * 0.04, 2.38], [fx + 0.05, 2.1, 2.38], [255, 255, 255], DTEX.flag, [1, 1]); }
-  // the speaker
-  const nod = Math.sin(t * 3) * 0.05;
-  R3.box(0, 1.35, 1.2, 1.1, 1.2, 0.5, [30, 34, 48]);
-  R3.box(0, 1.45, 0.94, 0.28, 0.8, 0.04, [240, 240, 240]); R3.box(0, 1.4, 0.92, 0.12, 0.7, 0.04, [40, 60, 150]);
-  R3.box(0, 2.25, 1.2, 0.5, 0.6, 0.5, [225, 175, 145], { pitch: nod });
-  R3.box(0, 2.58, 1.25, 0.52, 0.12, 0.5, [200, 200, 205]); R3.box(-0.26, 2.35, 1.25, 0.06, 0.35, 0.45, [190, 190, 195]); R3.box(0.26, 2.35, 1.25, 0.06, 0.35, 0.45, [190, 190, 195]);
-  R3.box(-0.11, 2.32, 0.94, 0.08, 0.05, 0.02, [20, 20, 20]); R3.box(0.11, 2.32, 0.94, 0.08, 0.05, 0.02, [20, 20, 20]);
-  R3.box(0, 2.1 - (talk ? 0.02 : 0), 0.94, 0.16, talk ? 0.08 : 0.03, 0.02, [90, 30, 30]);
-  const wave = Math.sin(t * 2.5) * 0.3;
-  R3.box(-0.75, 1.55, 0.9, 0.25, 0.8, 0.25, [30, 34, 48], { roll: 0.5 + wave, pitch: -0.6 }); R3.box(-1.0, 1.95 + wave * 0.4, 0.6, 0.2, 0.2, 0.2, [225, 175, 145]);
-  R3.box(0.7, 1.4, 1.0, 0.25, 0.8, 0.25, [30, 34, 48], { roll: -0.2 });
+  // the speaker, low-poly like the other PS1 figures
+  const bob = Math.sin(t * 2.2) * 0.015, hy = 2.3 + bob, fz = 0.93, SK = [225, 170, 140], SK2 = [190, 130, 105], HAIR = [185, 185, 192], SUIT = [32, 36, 50];
+  R3.box(0, 1.3, 1.2, 1.15, 1.1, 0.55, SUIT);
+  R3.box(0, 1.62, 0.93, 0.34, 0.46, 0.02, [235, 235, 240]);
+  R3.box(0, 1.55, 0.91, 0.1, 0.6, 0.02, [40, 70, 170]); R3.box(0, 1.82, 0.9, 0.13, 0.08, 0.02, [30, 55, 140]);
+  R3.box(-0.2, 1.55, 0.92, 0.08, 0.6, 0.03, [24, 27, 38], { roll: -0.25 }); R3.box(0.2, 1.55, 0.92, 0.08, 0.6, 0.03, [24, 27, 38], { roll: 0.25 });
+  R3.box(0, 1.95, 1.2, 0.3, 0.2, 0.3, SK2);
+  R3.box(0, hy, 1.2, 0.56, 0.6, 0.56, SK);
+  R3.box(0, hy + 0.31, 1.2, 0.48, 0.05, 0.48, [235, 185, 155]);
+  R3.box(-0.16, hy - 0.22, fz + 0.06, 0.16, 0.18, 0.12, SK2); R3.box(0.16, hy - 0.22, fz + 0.06, 0.16, 0.18, 0.12, SK2);
+  for (const d of [-1, 1]) {
+    R3.box(d * 0.29, hy + 0.06, 1.25, 0.06, 0.34, 0.46, HAIR); R3.box(d * 0.22, hy + 0.24, 1.32, 0.12, 0.1, 0.36, HAIR);
+    R3.box(d * 0.3, hy, 1.12, 0.05, 0.14, 0.1, SK2);
+    R3.box(d * 0.12, hy + 0.12, fz - 0.01, 0.15, 0.04, 0.02, [150, 150, 158]);
+    R3.box(d * 0.12, hy + 0.05, fz - 0.01, 0.12, 0.05, 0.02, [240, 235, 230]); R3.box(d * 0.12 + 0.01, hy + 0.05, fz - 0.02, 0.04, 0.05, 0.02, [40, 30, 25]);
+    R3.box(d * 0.12, hy - 0.005, fz - 0.005, 0.13, 0.03, 0.02, [170, 110, 90]);
+  }
+  R3.box(0, hy + 0.27, 1.38, 0.46, 0.1, 0.12, HAIR);
+  R3.box(0, hy - 0.05, fz - 0.05, 0.1, 0.16, 0.1, [215, 155, 125]); R3.box(0, hy - 0.12, fz - 0.08, 0.14, 0.07, 0.08, [215, 150, 120]);
+  R3.box(0, hy - 0.2 - (talk ? 0.015 : 0), fz - 0.01, 0.18, talk ? 0.07 : 0.025, 0.02, [80, 25, 25]);
+  // raised closed fist
+  const pump = Math.max(0, Math.sin(t * 2.4)) * 0.08;
+  R3.box(-0.64, 1.62, 1.1, 0.22, 0.5, 0.22, SUIT, { roll: 0.6 });
+  R3.box(-0.82, 2.05 + pump, 1.05, 0.2, 0.5, 0.2, SUIT);
+  R3.box(-0.82, 2.38 + pump, 1.04, 0.2, 0.06, 0.2, [235, 235, 240]);
+  R3.box(-0.82, 2.53 + pump, 1.02, 0.22, 0.22, 0.2, SK);
+  for (let k = 0; k < 4; k++) R3.box(-0.9 + k * 0.055, 2.66 + pump, 0.95, 0.05, 0.05, 0.06, SK2);
+  R3.box(-0.71, 2.5 + pump, 0.94, 0.05, 0.12, 0.05, SK2);
+  R3.box(0.68, 1.4, 1.0, 0.24, 0.8, 0.24, SUIT, { roll: -0.2 }); R3.box(0.62, 1.0, 0.85, 0.16, 0.16, 0.16, SK);
   // podium with a seal
   R3.box(0, 0.6, 0.3, 1.4, 1.2, 0.8, [110, 70, 40], { tex: DTEX.wood, rep: [3, 2] });
   R3.blob(0, 0.75, -0.11, 0.22, [230, 200, 90]); R3.blob(0, 0.75, -0.12, 0.13, [40, 60, 150]);
   R3.box(-0.2, 1.3, 0.1, 0.06, 0.3, 0.06, [30, 30, 30], { roll: 0.2 }); R3.box(0.2, 1.3, 0.1, 0.06, 0.3, 0.06, [30, 30, 30], { roll: -0.2 });
 }
-// painted caricature in the same style as the pub 5 Santa
-function drawPressPainted(ctx, g) {
-  const t = g.pressT, talk = Math.abs(Math.sin(t * 14)) * (Math.sin(t * 3.1) > -0.6 ? 1 : 0.2), nod = Math.sin(t * 2.2) * 0.8, zoom = 1 + Math.min(0.15, t * 0.02);
-  const E = (x, y, rx, ry, f) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fillStyle = f; ctx.fill(); };
-  const G = (x, y, r, st) => { const gr = ctx.createRadialGradient(x, y, 0, x, y, r); st.forEach(([o, c]) => gr.addColorStop(o, c)); return gr; };
-  ctx.save(); ctx.translate(48, 60); ctx.scale(zoom, zoom); ctx.translate(-48, -60);
-  ctx.fillStyle = G(48, 30, 70, [[0, "#3a4a8a"], [1, "#0c1028"]]); ctx.fillRect(-10, -10, 116, 116);
-  // flags either side
-  for (const fx of [10, 86]) {
-    ctx.fillStyle = "#c8b060"; ctx.fillRect(fx - 0.5, 8, 1, 60);
-    const wv = Math.sin(t * 2 + fx) * 1.5, d = fx < 48 ? 1 : -1;
-    ctx.fillStyle = "#eee"; ctx.beginPath(); ctx.moveTo(fx, 10); ctx.quadraticCurveTo(fx + d * 8, 10 + wv, fx + d * 15, 11); ctx.lineTo(fx + d * 15, 31); ctx.quadraticCurveTo(fx + d * 8, 30 + wv, fx, 30); ctx.fill();
-    ctx.fillStyle = "#2850b0"; ctx.fillRect(Math.min(fx, fx + d * 15), 13 + wv * 0.3, 15, 2); ctx.fillRect(Math.min(fx, fx + d * 15), 25 + wv * 0.3, 15, 2);
-    ctx.strokeStyle = "#2850b0"; ctx.lineWidth = 0.7; const cx = fx + d * 7.5, cy = 20 + wv * 0.3;
-    for (const r of [0, Math.PI]) { ctx.beginPath(); for (let k = 0; k < 4; k++) { const a = r + k * Math.PI * 2 / 3 - Math.PI / 2; ctx[k ? "lineTo" : "moveTo"](cx + Math.cos(a) * 2.6, cy + Math.sin(a) * 2.6); } ctx.stroke(); }
-  }
-  ctx.save(); ctx.translate(48, 40 + nod * 0.3);
-  // suit, shirt, tie
-  ctx.fillStyle = G(6, 30, 40, [[0, "#2a2e3a"], [1, "#0a0c12"]]); ctx.beginPath(); ctx.moveTo(-30, 60); ctx.quadraticCurveTo(-28, 18, -10, 14); ctx.lineTo(10, 14); ctx.quadraticCurveTo(28, 18, 30, 60); ctx.fill();
-  ctx.fillStyle = "#e8eaf0"; ctx.beginPath(); ctx.moveTo(-6, 13); ctx.lineTo(6, 13); ctx.lineTo(0, 30); ctx.fill();
-  ctx.fillStyle = "#2a4aa0"; ctx.beginPath(); ctx.moveTo(-1.6, 15); ctx.lineTo(1.6, 15); ctx.lineTo(2.4, 30); ctx.lineTo(0, 33); ctx.lineTo(-2.4, 30); ctx.fill();
-  // neck and head, rotund jowls
-  E(0, 11, 7, 5, "#b87860");
-  ctx.translate(0, nod * 0.4); ctx.rotate(Math.sin(t * 0.9) * 0.04);
-  E(0, -2, 13, 15.5, G(4, -6, 20, [[0, "#f0c0a0"], [0.6, "#c88a6e"], [1, "#6a3a2c"]]));
-  E(-8.5, 6, 6, 6, "rgba(170,100,80,0.35)"); E(8.5, 6, 6, 6, "rgba(200,120,100,0.3)");
-  E(-13, 0, 2.2, 3.8, "#a86a54"); E(13, 0, 2.2, 3.8, "#d09078");
-  // receding silver hair: bald crown, swept sides
-  ctx.fillStyle = G(0, -14, 16, [[0, "#d8d8dc"], [1, "#8a8a90"]]);
-  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 13.5, 4); ctx.quadraticCurveTo(d * 15.5, -10, d * 7, -16); ctx.quadraticCurveTo(d * 9, -9, d * 11.5, 3); ctx.fill(); }
-  ctx.beginPath(); ctx.moveTo(-8, -15.5); ctx.quadraticCurveTo(0, -19.5, 8, -15.5); ctx.quadraticCurveTo(0, -16.5, -8, -15.5); ctx.fill();
-  E(0, -12, 8, 3.5, "rgba(255,230,210,0.25)");
-  // brows, eyes, bags
-  ctx.strokeStyle = "#7a7a80"; ctx.lineWidth = 1.2;
-  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 2, -6.5 - talk * 0.6); ctx.quadraticCurveTo(d * 5.5, -8 - talk * 0.8, d * 9, -6.2); ctx.stroke(); }
-  for (const d of [-1, 1]) {
-    E(d * 5.3, -3.2, 2.6, 1.3, "#f0e8e0"); E(d * 5.3 + 0.3, -3.2, 1.1, 1.1, "#3a2a20"); E(d * 5.3 + 0.3, -3.2, 0.5, 0.5, "#000"); E(d * 5.3 + 0.7, -3.6, 0.25, 0.25, "#fff");
-    ctx.fillStyle = "rgba(120,60,45,0.8)"; ctx.beginPath(); ctx.ellipse(d * 5.3, -3.9, 2.9, 1, 0, Math.PI, 0); ctx.fill();
-    ctx.strokeStyle = "rgba(110,55,40,0.6)"; ctx.lineWidth = 0.35; ctx.beginPath(); ctx.ellipse(d * 5.3, -1.6, 2.4, 0.9, 0, 0.2, Math.PI - 0.2); ctx.stroke();
-  }
-  // nose and nasolabial folds
-  ctx.fillStyle = "rgba(150,80,60,0.55)"; ctx.beginPath(); ctx.moveTo(-0.6, -3); ctx.quadraticCurveTo(-3, 3.5, -2.2, 4.2); ctx.lineTo(2.4, 4.2); ctx.quadraticCurveTo(3, 3.5, 0.8, -3); ctx.fill();
-  E(0.4, 3.6, 2.6, 1.6, G(1, 3, 3, [[0, "#f0b090"], [1, "#b07058"]])); E(-1, 4.6, 0.7, 0.4, "#5a2a20"); E(1.6, 4.6, 0.7, 0.4, "#5a2a20");
-  ctx.strokeStyle = "rgba(110,55,40,0.6)"; ctx.lineWidth = 0.5;
-  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 3.5, 3); ctx.quadraticCurveTo(d * 6, 7, d * 5.5, 10); ctx.stroke(); }
-  // talking mouth
-  E(0, 8.6, 3.6, 0.6 + talk * 1.8, "#3a0c0c"); if (talk > 0.4) { ctx.fillStyle = "#eee"; ctx.fillRect(-2.2, 7.9, 4.4, 0.7); }
-  ctx.strokeStyle = "#8a4a40"; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.ellipse(0, 8.6, 3.8, 0.8 + talk * 1.8, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.restore();
-  // pointing hand for emphasis
-  const hp = Math.sin(t * 2.5);
-  ctx.fillStyle = "#1a1c26"; ctx.beginPath(); ctx.moveTo(20, 80); ctx.quadraticCurveTo(30, 66, 34 + hp * 2, 56 - hp * 3); ctx.lineTo(38 + hp * 2, 58 - hp * 3); ctx.quadraticCurveTo(34, 70, 30, 82); ctx.fill();
-  E(36 + hp * 2, 54 - hp * 3, 2.6, 3, "#d8a080"); ctx.fillStyle = "#d8a080"; ctx.fillRect(35.3 + hp * 2, 47 - hp * 3, 1.4, 5);
-  // podium with seal and microphones
-  ctx.fillStyle = G(48, 70, 40, [[0, "#7a5030"], [1, "#2a1608"]]); ctx.beginPath(); ctx.moveTo(26, 68); ctx.lineTo(70, 68); ctx.lineTo(66, 100); ctx.lineTo(30, 100); ctx.fill();
-  E(48, 80, 6, 6, "#c8a850"); E(48, 80, 4.6, 4.6, "#2a4aa0"); E(48, 80, 2, 2, "#c8a850");
-  for (const [mx, a] of [[44, 0.3], [52, -0.3], [48, 0]]) { ctx.save(); ctx.translate(mx, 68); ctx.rotate(a); ctx.fillStyle = "#222"; ctx.fillRect(-0.4, -10, 0.8, 10); E(0, -10.5, 1.2, 2, "#333"); ctx.restore(); }
-  ctx.restore();
-  // camera flashes from the press pack
-  for (let k = 0; k < 3; k++) if (hash(Math.floor(t * 7), k + 40) < 0.1) { const x = hash(k, Math.floor(t * 7)) * 96, y = 70 + hash(k + 9, Math.floor(t * 7)) * 20; ctx.fillStyle = G(x, y, 14, [[0, "rgba(255,255,255,0.9)"], [1, "rgba(255,255,255,0)"]]); ctx.fillRect(x - 14, y - 14, 28, 28); }
-}
 const PRESS_LINES = [["WE HAVE SUCCESSFULLY", "PUT A STOP TO THE"], ["TERRORIST THREAT TO", "THIS GLORIOUS NATION."], ["THE NORTH POLE WAS", "TWO WEEKS AWAY FROM"], ["A NUCLEAR WEAPON.", "TWO WEEKS!"]];
 function drawDome(ctx, g, now) {
   const f = Math.floor(g.t * 15);
   if (f !== g.frame) { g.frame = f; if (g.phase === "press") renderPress(g); else if (g.phase === "after") renderAfter(g); else renderFight(g); }
-  if (g.phase === "press") drawPressPainted(ctx, g); else R3.present(ctx);
+  R3.present(ctx);
   if (g.flash > 0) { ctx.fillStyle = `rgba(255,240,200,${Math.min(1, g.flash * 2).toFixed(2)})`; ctx.fillRect(0, 0, 96, 96); }
   if (g.phase === "after") {
     ctx.fillStyle = "#c00"; ctx.fillRect(0, 2, 22, 7); text(ctx, "LIVE", 11, 3, C.w, 1, "c");

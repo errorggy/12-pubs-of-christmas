@@ -76,7 +76,7 @@ footer .rev{flex-basis:100%;color:var(--yellow);border:2px solid var(--yellow);p
 <div class="wrap" id="home">
   <div class="bar"><span>THE 19TH</span><button id="mute1" type="button">SOUND: ON</button></div>
   <h1>12 Pubs<span>of Christmas</span></h1>
-  <p class="sub">Drag, pinch or use + and − to look around the map. Tap a pub. The crew walks there, you pull its cracker, win a mini game and get the rule for that pub. Break a pub's rule and you down your pint. The left-hand pub and the AI pub have their own penalties.</p>
+  <p class="sub">Drag, pinch or use + and − to look around the map. Tap a pub. The crew walks there, you pull its cracker, win a mini game and get the rule for that pub. Break a pub's rule and you down your pint. The first pub and the AI pub have their own penalties.</p>
   <p class="progress" id="progress"></p>
   <div class="mapbox"><canvas id="map" aria-label="Map of the 19th route"></canvas><div class="zoom"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">−</button></div><div class="maptip" id="maptip"></div></div>
   <div class="chips" id="chips" aria-label="Pubs"></div>
@@ -104,10 +104,10 @@ footer .rev{flex-basis:100%;color:var(--yellow);border:2px solid var(--yellow);p
 // ---- Content: edit pubs, rules and the pour margin here ----
 // Rules stay in day order; the pub list can change without moving them.
 const RULES = [
-  { scene: "twoHands", rule: "Two hands to drink", detail: "Every sip needs both hands on the glass." },
+  { scene: "noPointing", rule: "No pointing", detail: "Not at people, not at the bar, not at the telly. Use your elbow.", penalty: "Get a second drink." },
   { scene: "noPhones", rule: "No phones", detail: "Phones stay in your pocket while you're in here. No checking, no scrolling, no photos." },
-  { scene: "noPointing", rule: "No pointing", detail: "Not at people, not at the bar, not at the telly. Use your elbow." },
-  { scene: "leftHand", rule: "Left hand drinking only", detail: "Your pint lives in your left hand while you're in here.", penalty: "Get a second drink." },
+  { scene: "twoHands", rule: "Two hands to drink", detail: "Every sip needs both hands on the glass." },
+  { scene: "leftHand", rule: "Left hand drinking only", detail: "Your pint lives in your left hand while you're in here." },
   { scene: "partner", rule: "Pair up. No phones", detail: "Pick a partner. Neither of you can look at your phone. If one of you does, you both break the rule." },
   { scene: "noNames", rule: "No people names", detail: "Nobody gets called by their name. 'Your man', 'that one' and 'pal' only." },
   { scene: "armyMan", rule: "Flick off army man", detail: "A tiny army man stands on your glass. Flick him off before every sip and put him back after." },

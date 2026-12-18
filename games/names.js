@@ -1,5 +1,5 @@
 // names: registered as GAME.names; play order is GAMES in index.html.
-const NAMES = { show: 4, shuffle: 1.4, slots: [18, 48, 78], headY: 34, chipY: 86, drop: 14,
+const NAMES = { show: 4, swaps: 7, swap: 0.42, slots: [18, 48, 78], headY: 34, chipY: 86, drop: 14,
   pool: ["AOIFE", "DECLAN", "NIAMH", "CIARAN", "SINEAD", "ROISIN", "ORLA", "FERGAL", "EOIN", "CLARE", "BARRY", "SEAN"],
   hair: ["#222", "#963", "#fc6", "#c42", "#aaa"], shirt: ["#36f", "#c22", "#2a6", "#a5c", "#f80", "#0aa"] };
 function pickN(arr, n) { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); }
@@ -9,13 +9,24 @@ function newNames() {
   const hatAt = Math.random() < 0.5 ? Math.floor(Math.random() * 3) : -1;
   const people = names.map((name, i) => ({ name, from: i, to: i,
     look: { hair: hair[i], top: shirt[i], sleeve: shirt[i], hairStyle: styles[i], outfit: outfits[i], [extras[i]]: true, hat: i === hatAt ? "santa" : null, badge: true } }));
-  const order = pickN([0, 1, 2], 3);
-  if (order.every((v, i) => v === i)) order.push(order.shift());
-  order.forEach((slot, i) => (people[i].to = slot));
+  // shell-game swaps; each person keeps the slot they hold after every swap
+  const slot = [0, 1, 2], swaps = [];
+  while (swaps.length < NAMES.swaps || slot.every((v, i) => v === i)) {
+    let a, b; do { a = Math.floor(Math.random() * 3); b = Math.floor(Math.random() * 3); } while (a === b || (swaps.length && swaps[swaps.length - 1][0] === a && swaps[swaps.length - 1][1] === b));
+    swaps.push([a, b]);
+    const ia = slot.indexOf(a), ib = slot.indexOf(b); slot[ia] = b; slot[ib] = a;
+    people.forEach((p, i) => (p.path ??= [i]).push(slot[i]));
+  }
+  people.forEach((p, i) => (p.to = slot[i]));
   const chips = pickN(names, 3).map((name, i) => ({ name, x: NAMES.slots[i], y: NAMES.chipY, on: -1, homeX: NAMES.slots[i] }));
   return { type: "names", phase: "show", t: NAMES.show, people, chips, drag: -1, dx: 0, dy: 0, result: null };
 }
-const personX = (g, p) => g.phase === "show" ? NAMES.slots[p.from] : g.phase === "shuffle" ? lerp(NAMES.slots[p.from], NAMES.slots[p.to], clamp(1 - g.t / NAMES.shuffle)) : NAMES.slots[p.to];
+function personPos(g, p) {
+  if (g.phase !== "shuffle") return [NAMES.slots[g.phase === "show" ? p.from : p.to], 0];
+  const el = g.shuffleLen - g.t, k = Math.min(p.path.length - 2, Math.floor(el / NAMES.swap)), u = clamp(el / NAMES.swap - k), e = u * u * (3 - 2 * u);
+  const s0 = p.path[k], s1 = p.path[k + 1];
+  return [lerp(NAMES.slots[s0], NAMES.slots[s1], e), s0 === s1 ? 0 : Math.round(Math.sin(u * Math.PI) * (s1 > s0 ? 8 : -5))];
+}
 function drawColleague(ctx, x, p, hop, mood, now) {
   drawFolk(ctx, x, 100 - hop, { ...p.look, mood }, 2, now);
 }
@@ -31,7 +42,7 @@ function drawNames(ctx, g, now) {
   ctx.fillStyle = C.gold; for (let x = 2; x < 96; x += 8) ctx.fillRect(x, 13 + ((x / 8) % 2), 2, 2);
   text(ctx, "WORK XMAS PARTY", 48, 4, C.y, 1, "c", C.k);
   const mood = g.result === "ok" ? "happy" : g.result ? "angry" : "smile";
-  g.people.forEach((p) => drawColleague(ctx, personX(g, p), p, g.phase === "shuffle" && tick % 2 ? 1 : 0, mood, now));
+  [...g.people].map((p) => [p, personPos(g, p)]).sort((a, b) => b[1][1] - a[1][1]).forEach(([p, [x, hop]]) => drawColleague(ctx, x, p, hop + (g.phase === "shuffle" && tick % 2 ? 1 : 0), mood, now));
   ctx.fillStyle = "#5a3416"; ctx.fillRect(0, 78, 96, 18); ctx.fillStyle = "#7a4a22"; ctx.fillRect(0, 78, 96, 2);
   if (g.phase === "show") {
     g.people.forEach((p) => chipBox(ctx, p.name, NAMES.slots[p.from], NAMES.headY - 8, C.w));
@@ -52,7 +63,7 @@ function updateNames(g, dt) {
   if (g.result || g.phase === "quiz") return;
   g.t -= dt;
   if (g.t > 0) return;
-  if (g.phase === "show") { g.phase = "shuffle"; g.t = NAMES.shuffle; }
+  if (g.phase === "show") { g.phase = "shuffle"; g.t = g.shuffleLen = (g.people[0].path.length - 1) * NAMES.swap; }
   else { g.phase = "quiz"; tone(800, 0.05, "square", 0.03); }
 }
 function placeChip(g, i, slot) {

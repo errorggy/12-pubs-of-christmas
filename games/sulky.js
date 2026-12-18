@@ -1,6 +1,6 @@
 // sulky: registered as GAME.sulky; play order is GAMES in index.html.
 // Tap rate sets the horse's speed up to `calm` taps a second; above that the horse's mood fills, and when full it quits.
-const SULKY = { len: 600, vmax: 60, calm: 6, accel: 1.6, rival: 0.7, moodUp: 0.4, moodDown: 0.35, px: 0.5, me: 84, them: 66 };
+const SULKY = { len: 600, vmax: 60, calm: 5, accel: 1.6, rival: 0.7, moodUp: 0.7, moodDown: 0.2, px: 0.5, me: 84, them: 66 };
 const DRIVER = { top: C.g, outfit: "jumper", hat: "santa", hair: "#963", legs: "#36c", arms: "whip", sit: true };
 const RIVAL = { top: C.r, hat: "cap", hatCol: C.r, hair: "#222", legs: "#222", arms: "whip", sit: true };
 function newSulky() {

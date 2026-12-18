@@ -1,6 +1,6 @@
 // dome: registered as GAME.dome; play order is GAMES in index.html.
 // PS1-style software 3D, after the Red Line look: vertex snap, Gouraud light, affine textures, 15-bit colour with 4x4 Bayer dither, 15 fps.
-const DOME = { res: 144, fov: 1.0, ammo: 8, time: 35, speed: 140, blast: 9, pressLen: 9, afterLen: 5, flares: 3, flareCool: 2.5, flareRange: 30 };
+const DOME = { res: 144, fov: 1.0, ammo: 8, time: 35, speed: 140, blast: 9, pressLen: 18, afterLen: 5, flares: 3, flareCool: 2.5, flareRange: 30 };
 const R3 = (() => {
   const N = DOME.res, buf = new Float32Array(N * N * 3), zb = new Float32Array(N * N);
   const cv = Object.assign(document.createElement("canvas"), { width: N, height: N }), cx = cv.getContext("2d"), img = cx.createImageData(N, N);
@@ -349,7 +349,7 @@ function drawPressPainted(ctx, g) {
   // camera flashes from the press pack
   for (let k = 0; k < 3; k++) if (hash(Math.floor(t * 7), k + 40) < 0.1) { const x = hash(k, Math.floor(t * 7)) * 96, y = 70 + hash(k + 9, Math.floor(t * 7)) * 20; ctx.fillStyle = G(x, y, 14, [[0, "rgba(255,255,255,0.9)"], [1, "rgba(255,255,255,0)"]]); ctx.fillRect(x - 14, y - 14, 28, 28); }
 }
-const PRESS_LINES = [["WE HAVE SUCCESSFULLY", "PUT A STOP TO THE"], ["TERRORIST THREAT TO", "THIS GLORIOUS NATION."]];
+const PRESS_LINES = [["WE HAVE SUCCESSFULLY", "PUT A STOP TO THE"], ["TERRORIST THREAT TO", "THIS GLORIOUS NATION."], ["THE NORTH POLE WAS", "TWO WEEKS AWAY FROM"], ["A NUCLEAR WEAPON.", "TWO WEEKS!"]];
 function drawDome(ctx, g, now) {
   const f = Math.floor(g.t * 15);
   if (f !== g.frame) { g.frame = f; if (g.phase === "press") renderPress(g); else if (g.phase === "after") renderAfter(g); else renderFight(g); }
@@ -364,7 +364,7 @@ function drawDome(ctx, g, now) {
   if (g.phase === "press") {
     ctx.fillStyle = "#c00"; ctx.fillRect(0, 2, 22, 7); text(ctx, "LIVE", 11, 3, C.w, 1, "c");
     ctx.fillStyle = "#123a"; ctx.fillRect(0, 60, 64, 9); ctx.fillStyle = "#26c"; ctx.fillRect(0, 60, 3, 9); text(ctx, "B. NETANYAHU", 6, 62, C.w, 1, "l");
-    const page = PRESS_LINES[Math.min(PRESS_LINES.length - 1, Math.floor(g.pressT / (DOME.pressLen / 2)))], chars = Math.floor((g.pressT % (DOME.pressLen / 2)) * 18);
+    const page = PRESS_LINES[Math.min(PRESS_LINES.length - 1, Math.floor(g.pressT / (DOME.pressLen / PRESS_LINES.length)))], chars = Math.floor((g.pressT % (DOME.pressLen / PRESS_LINES.length)) * 18);
     ctx.fillStyle = "#000c"; ctx.fillRect(0, 74, 96, 16);
     let n = chars; page.forEach((l, i) => { const s = l.slice(0, Math.max(0, n)); n -= l.length; text(ctx, s, 48 - textW(l) / 2, 76 + i * 7, C.y, 1, "l", C.k); });
     if (g.pressT > 2) text(ctx, "TAP TO SKIP", 94, 91, "#888", 1, "r");

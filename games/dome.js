@@ -1,6 +1,6 @@
 // dome: registered as GAME.dome; play order is GAMES in index.html.
 // PS1-style software 3D, after the Red Line look: vertex snap, Gouraud light, affine textures, 15-bit colour with 4x4 Bayer dither, 15 fps.
-const DOME = { res: 144, fov: 1.0, ammo: 6, time: 30, speed: 140, blast: 9, pressLen: 9 };
+const DOME = { res: 144, fov: 1.0, ammo: 8, time: 35, speed: 140, blast: 9, pressLen: 9, flares: 3, flareCool: 2.5, flareRange: 30 };
 const R3 = (() => {
   const N = DOME.res, buf = new Float32Array(N * N * 3), zb = new Float32Array(N * N);
   const cv = Object.assign(document.createElement("canvas"), { width: N, height: N }), cx = cv.getContext("2d"), img = cx.createImageData(N, N);
@@ -125,7 +125,7 @@ const DTEX = {
   wood: domeTex(8, 8, (x, y) => { const v = 120 + ((x * 3 + y) % 5) * 8; return [v, v * 0.6, v * 0.35]; }),
 };
 function newDome() {
-  return { type: "dome", t: 0, frame: -1, ammo: DOME.ammo, left: DOME.time, missiles: [], smoke: [], fx: [], santa: { x: -90, y: 38, z: 120, dead: false, vy: 0, spin: 0 }, flash: 0,
+  return { type: "dome", t: 0, frame: -1, ammo: DOME.ammo, left: DOME.time, missiles: [], smoke: [], fx: [], santa: { x: -90, y: 38, z: 120, dead: false, vy: 0, spin: 0, flares: DOME.flares, lastFlare: -99 }, flares: [], flash: 0,
     phase: "fight", pressT: 0, page: 0, aim: null, result: null };
 }
 function santaPos(t) {
@@ -145,9 +145,52 @@ function drawSleigh(s, yaw, roll, pitch) {
     if (k === 3) R3.blob(...at(f + 1.9, bob + 0.9, side), 0.35, [255, 30, 30]);
   }
 }
+// the hit breaks the rig into pieces that tumble and slam into the ground
+function breakSleigh(g, s) {
+  const r = (a) => (Math.random() - 0.5) * a, base = { x: s.x, y: s.y, z: s.z, landed: false, bounced: false, rx: 0, ry: Math.atan2(s.vx || 1, s.vz || 0) };
+  g.fires = []; g.debris = [
+    { ...base, kind: "sleigh", vx: (s.vx || 0) * 0.3, vy: 3, vz: (s.vz || 0) * 0.3 + 4, vr: 5 },
+    { ...base, kind: "santa", vx: r(16), vy: 10, vz: r(10), vr: 9 },
+    ...[0, 1, 2, 3].map((k) => ({ ...base, kind: "deer", x: s.x + Math.sin(base.ry) * (5 + Math.floor(k / 2) * 4.5), z: s.z + Math.cos(base.ry) * (5 + Math.floor(k / 2) * 4.5), vx: r(22), vy: 4 + Math.random() * 8, vz: r(16), vr: r(14), nose: k === 3 })),
+  ];
+}
+function updateDebris(g, dt) {
+  for (const d of g.debris) {
+    if (d.landed) continue;
+    d.vy -= 34 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.rx += d.vr * dt;
+    if (Math.random() < dt * 25) g.smoke.push({ x: d.x, y: d.y, z: d.z, s: 1, life: 1.4, c: [50, 50, 50, 0.8] }), g.fx.push({ x: d.x, y: d.y, z: d.z, vx: 0, vy: 0, vz: 0, s: 0.8, life: 0.25, c: [255, 140, 30] });
+    if (d.y <= 0.8) {
+      const big = d.kind !== "deer";
+      domeBoom(g, d.x, 0.5, d.z, big);
+      for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; g.fx.push({ x: d.x, y: 0.6, z: d.z, vx: Math.cos(a) * 14, vy: 1, vz: Math.sin(a) * 14, s: 1.2, life: 0.9, c: [150, 130, 100, 0.8] }); }
+      g.shake = Math.max(g.shake || 0, big ? 1.4 : 0.7);
+      if (!d.bounced && !big) { d.bounced = true; d.y = 0.8; d.vy = -d.vy * 0.3; d.vx *= 0.4; d.vz *= 0.4; continue; }
+      d.landed = true; d.y = 0.5; d.rx = Math.round(d.rx / Math.PI) * Math.PI + 0.4; g.fires.push({ x: d.x, z: d.z, seed: g.fires.length + 7 });
+    }
+  }
+}
+function drawDebris(d, t) {
+  const cr = Math.cos(d.rx), sr = Math.sin(d.rx), cy = Math.cos(d.ry), sy = Math.sin(d.ry);
+  const at = (ox, oy, oz) => { const X = ox, Y = oy * cr - oz * sr, Z = oy * sr + oz * cr; return [d.x + X * cy + Z * sy, d.y + Y, d.z - X * sy + Z * cy]; };
+  const o = { yaw: d.ry, pitch: d.rx }, burnt = d.landed ? 0.45 : 1, c = (rgb) => rgb.map((v) => v * burnt);
+  if (d.kind === "sleigh") {
+    R3.box(...at(0, 0, 0), 3.4, 1.4, 5, c([200, 20, 20]), o);
+    R3.box(...at(-1.1, -1.1, 0), 0.3, 0.3, 6, c([230, 190, 60]), o); R3.box(...at(1.1, -1.1, 0), 0.3, 0.3, 6, c([230, 190, 60]), o);
+    R3.box(...at(0, 1.4, -2.2), 1.8, 1.8, 1.8, c([120, 80, 40]), o);
+  } else if (d.kind === "santa") {
+    R3.box(...at(0, 0, 0), 2, 1.6, 1.4, c([200, 30, 30]), o); R3.box(...at(0, 1.2, 0), 1.1, 1.1, 1.1, c([255, 200, 170]), o);
+    R3.box(...at(0, 0.9, 0.4), 1.2, 0.9, 0.5, c([250, 250, 250]), o); R3.box(...at(0, 2, 0), 1.2, 0.6, 1.2, c([210, 20, 20]), o);
+  } else {
+    R3.box(...at(0, 0, 0), 0.9, 1.1, 2.4, c([130, 80, 40]), o); R3.box(...at(0, 0.9, 1.4), 0.7, 0.7, 0.9, c([140, 90, 45]), o);
+    R3.box(...at(0, 1.6, 1.3), 0.15, 0.8, 0.15, c([220, 200, 160]), o);
+    if (d.nose) R3.blob(...at(0, 0.9, 1.9), 0.35, [255, 30, 30]);
+  }
+}
 function renderFight(g) {
   const t = g.t, cam = R3.cam;
-  Object.assign(cam, { x: Math.sin(t * 0.7) * 0.15, y: 2 + Math.sin(t * 1.1) * 0.08, z: 0, yaw: 0, pitch: 0.2 });
+  const sh = g.shake || 0;
+  cam.baseF ??= cam.F; cam.F = cam.baseF * (g.zoom || 1);
+  Object.assign(cam, { x: Math.sin(t * 0.7) * 0.15 + (Math.random() - 0.5) * sh, y: 2 + Math.sin(t * 1.1) * 0.08 + (Math.random() - 0.5) * sh, z: 0, yaw: g.camYaw || 0, pitch: (g.camPitch ?? 0.2) + (Math.random() - 0.5) * sh * 0.04 });
   R3.setFog([22, 26, 52], 0.42, 70, 300);
   R3.clear([6, 8, 26], [40, 40, 70], true);
   R3.blob(-60, 120, 300, 9, [240, 240, 220]);
@@ -159,19 +202,20 @@ function renderFight(g) {
     R3.box(bx, h / 2, bz, w, h, w, [170, 160, 150], { tex: DTEX.windows, rep: [Math.round(w / 6), Math.round(h / 6)], top: [70, 70, 80] });
   }
   // launcher battery in the foreground
-  R3.box(4.6, 0.7, 8, 2.6, 1.6, 2.4, [150, 160, 120], { pitch: -0.5 });
-  for (let k = 0; k < 6; k++) R3.box(3.9 + (k % 3) * 0.7, 1.1 + Math.floor(k / 3) * 0.6, 7.3, 0.45, 0.45, 0.3, k < DOME.ammo - g.ammo ? [20, 20, 20] : [180, 180, 170], { pitch: -0.5 });
+  if (!g.santa.dead) R3.box(4.6, 0.7, 8, 2.6, 1.6, 2.4, [150, 160, 120], { pitch: -0.5 });
+  if (!g.santa.dead) for (let k = 0; k < DOME.ammo; k++) R3.box(3.65 + (k % 4) * 0.62, 1.1 + Math.floor(k / 4) * 0.6, 7.3, 0.45, 0.45, 0.3, k < DOME.ammo - g.ammo ? [20, 20, 20] : [180, 180, 170], { pitch: -0.5 });
   const s = g.santa;
-  if (s.y > -5) {
-    const fy = s.dead ? s.spin : 0, yaw = s.dead ? s.spin * 0.6 : Math.atan2(s.vx || 1, s.vz || 0);
-    drawSleigh({ ...s, t }, yaw, s.dead ? s.spin : 0, fy * 0.3);
-  }
+  if (!s.dead) drawSleigh({ ...s, t }, Math.atan2(s.vx || 1, s.vz || 0), 0, 0);
+  for (const d of g.debris || []) drawDebris(d, t);
+  for (const f of g.fires || []) { const k = hash(Math.floor(t * 15), f.seed); R3.blob(f.x, 0.8 + k, f.z, 1.6 + k, [255, 120 + k * 100, 20]); R3.blob(f.x + 1, 2 + k * 2, f.z, 0.9, [255, 230, 120, 0.8]); }
   for (const p of g.smoke) R3.blob(p.x, p.y, p.z, p.s, p.c);
+  for (const f of g.flares) { R3.blob(f.x, f.y, f.z, 1.1, [255, 250, 220]); R3.blob(f.x, f.y + 0.6, f.z, 0.8, [255, 170, 60, 0.7]); }
   for (const m of g.missiles) { R3.blob(m.x, m.y, m.z, 0.5, [255, 255, 255]); R3.blob(m.x - m.dx * 1.2, m.y - m.dy * 1.2, m.z - m.dz * 1.2, 0.7, [255, 180, 60]); }
   for (const f of g.fx) R3.blob(f.x, f.y, f.z, f.s, f.c);
 }
 function renderPress(g) {
   const t = g.pressT, cam = R3.cam, talk = Math.floor(t * 8) % 2;
+  cam.F = cam.baseF ?? cam.F;
   Object.assign(cam, { x: Math.sin(t * 0.6) * 0.1, y: 1.6 + Math.sin(t * 0.9) * 0.03, z: -6.5 + Math.min(1.2, t * 0.12), yaw: Math.sin(t * 0.4) * 0.02, pitch: 0.02 });
   R3.setFog([30, 30, 40], 0.55, 20, 60);
   R3.clear([30, 34, 70], [20, 22, 40], false);
@@ -223,7 +267,8 @@ function drawDome(ctx, g, now) {
   }
   if (g.aim && !g.result) { const [ax, ay] = g.aim; ctx.fillStyle = "#3f6"; ctx.fillRect(ax - 3, ay, 2, 1); ctx.fillRect(ax + 2, ay, 2, 1); ctx.fillRect(ax, ay - 3, 1, 2); ctx.fillRect(ax, ay + 2, 1, 2); }
   if (g.t < 3 && !g.result) text(ctx, "TAP TO INTERCEPT", 48, 86, C.y, 1, "c", C.k);
-  if (s.dead && g.phase === "fight") text(ctx, "TARGET DOWN", 48, 40, "#3f6", 2, "c", C.k);
+  if (s.dead && g.phase === "fight") text(ctx, "TARGET DOWN", 48, 80, "#3f6", 2, "c", C.k);
+  if (!s.dead && !g.result) { text(ctx, "FLARES " + s.flares, 94, 11, s.flares ? C.y : "#666", 1, "r", C.k); if (g.t - s.lastFlare < 1.2 && Math.floor(g.t * 8) % 2) text(ctx, "FLARES!", 48, 20, C.r, 2, "c", C.k); }
   if (g.result === "through") { ctx.fillStyle = "#000c"; ctx.fillRect(0, 36, 96, 13); text(ctx, "HE GOT THROUGH", 48, 40, C.r, 1, "c", C.k); }
 }
 function domeFire(g, sx, sy) {
@@ -254,24 +299,40 @@ function updateDome(g, dt) {
   if (g.phase === "press") { g.pressT += dt; if (g.pressT >= DOME.pressLen + 1 && !g.result) endGame("ok"); return; }
   const s = g.santa;
   if (s.dead) {
-    s.vy -= 20 * dt; s.y += s.vy * dt; s.spin += dt * 3; s.x += (s.vx || 0) * dt * 0.3;
-    if (Math.random() < dt * 30) g.smoke.push({ x: s.x, y: s.y, z: s.z, s: 1.2, life: 1.5, c: [60, 60, 60, 0.8] }), g.fx.push({ x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, s: 0.9, life: 0.3, c: [255, 140, 30] });
-    if (s.y < -4 && !s.boom) { s.boom = true; domeBoom(g, s.x, 0, s.z, true); }
-    if ((g.deadT = (g.deadT || 0) + dt) > 3.2) { g.phase = "press"; g.frame = -1; tone(880, 0.1, "square", 0.03); }
+    g.shake = Math.max(0, (g.shake || 0) - dt * 2);
+    updateDebris(g, dt);
+    // the camera follows the falling sleigh and zooms in on the crash
+    const w = g.debris[0], yaw = Math.atan2(w.x, w.z), pitch = Math.atan2(w.y - 2, Math.hypot(w.x, w.z)), k = Math.min(1, dt * 3);
+    g.camYaw = lerp(g.camYaw || 0, yaw, k); g.camPitch = lerp(g.camPitch ?? 0.2, Math.max(-0.05, pitch), k); g.zoom = lerp(g.zoom || 1, 2.2, Math.min(1, dt * 1.2));
+    if (Math.random() < dt * 8) for (const f of g.fires) g.smoke.push({ x: f.x + (Math.random() - 0.5) * 2, y: 2, z: f.z, s: 1.4, life: 3, c: [40, 40, 44, 0.85] });
+    if (g.debris.every((d) => d.landed) && (g.landT = (g.landT || 0) + dt) > 2.5) { g.phase = "press"; g.frame = -1; tone(880, 0.1, "square", 0.03); }
     return;
   }
   if (g.result) return;
   g.left -= dt;
   const p = santaPos(g.t), q = santaPos(g.t + 0.05);
   Object.assign(s, p, { vx: (q.x - p.x) / 0.05, vz: (q.z - p.z) / 0.05 });
+  for (const f of g.flares) { f.life -= dt; f.vy -= 6 * dt; f.vx *= 0.97; f.vz *= 0.97; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; if (Math.random() < 0.6) g.smoke.push({ x: f.x, y: f.y, z: f.z, s: 0.6, life: 1.2, c: [210, 210, 210, 0.6] }); }
+  g.flares = g.flares.filter((f) => f.life > 0);
+  // Santa pops flares at an incoming interceptor; every missile close by then chases a flare
+  const close = g.missiles.filter((m) => !m.decoy && Math.hypot(m.x - s.x, m.y - s.y, m.z - s.z) < DOME.flareRange);
+  if (close.length && s.flares > 0 && g.t - s.lastFlare >= DOME.flareCool) {
+    s.flares--; s.lastFlare = g.t;
+    const burst = [];
+    for (let k = 0; k < 6; k++) burst.push({ x: s.x, y: s.y, z: s.z, vx: (k % 2 ? 1 : -1) * (8 + k * 3) - (s.vx || 0) * 0.3, vy: 6 - k, vz: (k % 3 - 1) * 8 - 6, life: 2.6 });
+    g.flares.push(...burst);
+    close.forEach((m, i) => (m.decoy = burst[i % burst.length]));
+    tone(1400, 0.05, "square", 0.04); tone(1000, 0.05, "square", 0.04, 0.06); noise(0.15, 0.15, 3000);
+  }
   for (const m of g.missiles) {
+    if (m.decoy) { const f = m.decoy, L = Math.hypot(f.x - m.x, f.y - m.y, f.z - m.z) || 1; m.dx = (f.x - m.x) / L; m.dy = (f.y - m.y) / L; m.dz = (f.z - m.z) / L; m.left = L; }
     const step = Math.min(m.left, DOME.speed * dt);
     m.x += m.dx * step; m.y += m.dy * step; m.z += m.dz * step; m.left -= step;
     if (m.z > 14 && Math.random() < 0.9) g.smoke.push({ x: m.x, y: m.y, z: m.z, s: 0.5, life: 1.6, c: [200, 200, 205, 0.7] });
-    const near = Math.hypot(m.x - s.x, m.y - s.y, m.z - s.z) < DOME.blast;
+    const near = !m.decoy && Math.hypot(m.x - s.x, m.y - s.y, m.z - s.z) < DOME.blast;
     if (near || m.left <= 0) {
       m.done = true; domeBoom(g, m.x, m.y, m.z, false);
-      if (near && !s.dead) { s.dead = true; s.vy = 4; domeBoom(g, s.x, s.y, s.z, true); }
+      if (near && !s.dead) { s.dead = true; domeBoom(g, s.x, s.y, s.z, true); breakSleigh(g, s); }
     }
   }
   g.missiles = g.missiles.filter((m) => !m.done);
@@ -281,7 +342,7 @@ GAME.dome = {
   make: newDome,
   hires: 3,
   txt: { go: "MAN THE IRON DOME FOR THE RULE ▶", title: "SHOOT SANTA DOWN", ok: "THREAT NEUTRALISED.", again: "RELOAD", label: "A PS1-style night sky over a city with Santa's sleigh and a missile battery",
-    help: () => "Tap the sky to fire an interceptor at that point. Santa moves fast: aim ahead of him. " + DOME.ammo + " interceptors, " + DOME.time + "s.",
+    help: () => "Tap the sky to fire an interceptor at that point. Aim ahead of Santa. He pops flares to pull a missile away, then needs " + DOME.flareCool + "s to reload: fire two close together, or outlast his " + DOME.flares + " flares. " + DOME.ammo + " interceptors, " + DOME.time + "s.",
     fail: { through: ["HE GOT THROUGH!", "The presents were delivered. Disgrace."] } },
   down(e) {
     const g = S.g; if (g.result) return;

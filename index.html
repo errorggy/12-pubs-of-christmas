@@ -76,7 +76,7 @@ footer .rev{flex-basis:100%;color:var(--yellow);border:2px solid var(--yellow);p
 <div class="wrap" id="home">
   <div class="bar"><span>THE 19TH</span><button id="mute1" type="button">SOUND: ON</button></div>
   <h1>12 Pubs<span>of Christmas</span></h1>
-  <p class="sub">Drag, pinch or use + and − to look around the map. Tap a pub. The crew walks there, you pull its cracker, win a mini game and get the rule for that pub. Break a pub's rule and you down your pint. The first pub and the AI pub have their own penalties.</p>
+  <p class="sub">Drag, pinch or use + and − to look around the map. Tap a pub. The crew walks there, you pull its cracker, win a mini game and get the rule for that pub. Break a pub's rule and you down your pint. The left-hand pub and the AI pub have their own penalties.</p>
   <p class="progress" id="progress"></p>
   <div class="mapbox"><canvas id="map" aria-label="Map of the 19th route"></canvas><div class="zoom"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">−</button></div><div class="maptip" id="maptip"></div></div>
   <div class="chips" id="chips" aria-label="Pubs"></div>
@@ -104,17 +104,17 @@ footer .rev{flex-basis:100%;color:var(--yellow);border:2px solid var(--yellow);p
 // ---- Content: edit pubs, rules and the pour margin here ----
 // Rules stay in day order; the pub list can change without moving them.
 const RULES = [
-  { scene: "leftHand", rule: "Left hand drinking only", detail: "Your pint lives in your left hand while you're in here.", penalty: "Get a second drink." },
-  { scene: "noPointing", rule: "No pointing", detail: "Not at people, not at the bar, not at the telly. Use your elbow." },
   { scene: "twoHands", rule: "Two hands to drink", detail: "Every sip needs both hands on the glass." },
-  { scene: "noHair", rule: "No touching your own hair", detail: "Hands off the hair. Itch at your peril." },
+  { scene: "noPhones", rule: "No phones", detail: "Phones stay in your pocket while you're in here. No checking, no scrolling, no photos." },
+  { scene: "noPointing", rule: "No pointing", detail: "Not at people, not at the bar, not at the telly. Use your elbow." },
+  { scene: "leftHand", rule: "Left hand drinking only", detail: "Your pint lives in your left hand while you're in here.", penalty: "Get a second drink." },
   { scene: "partner", rule: "Pair up. No phones", detail: "Pick a partner. Neither of you can look at your phone. If one of you does, you both break the rule." },
   { scene: "noNames", rule: "No people names", detail: "Nobody gets called by their name. 'Your man', 'that one' and 'pal' only." },
+  { scene: "armyMan", rule: "Flick off army man", detail: "A tiny army man stands on your glass. Flick him off before every sip and put him back after." },
+  { scene: "noAI", rule: "Can't mention AI", detail: "Don't say it, don't hint at it, don't pitch it. Talk about anything else.", penalty: "Ask Snapchat AI what to post on your Instagram story." },
   { scene: "sitDown", rule: "Sit down to drink", detail: "Bum on a seat before the glass touches your lips." },
   { scene: "noWatch", rule: "No checking your watch", detail: "No glancing at your wrist. Time does not exist in here." },
-  { scene: "noAI", rule: "Can't mention AI", detail: "Don't say it, don't hint at it, don't pitch it. Talk about anything else.", penalty: "Ask Snapchat AI what to post on your Instagram story." },
   { scene: "bathroom", rule: "Don't get caught at the bathroom", detail: "Sneak in and sneak out. If anyone sees you go in or come out, you're caught." },
-  { scene: "armyMan", rule: "Flick off army man", detail: "A tiny army man stands on your glass. Flick him off before every sip and put him back after." },
   { scene: "noRule", rule: "No rule", detail: "Last stop. No rules. Merry Christmas!", penalty: "" },
 ];
 const PUB_LIST = [
@@ -493,6 +493,20 @@ const SCENE_LIST = [
       flash(ctx, tick % 2);
       bigX(ctx, 48, 86 - 58, 6);
       text(ctx, "HANDS OFF!", 48 + (tick % 2), 10, C.r, 1, "c", C.k);
+    }
+  },
+  function noPhones(ctx, t) {
+    backdrop(ctx, t);
+    const c = t % 3.4, k = ramp(c, 0.9, 1.4, 2.2, 2.6), alarm = c > 1.4 && c < 2.2;
+    const hand = lerp2([6, -9], [5, -22], k);
+    reindeer(pen(ctx, 46, 86, 2), { t, a: { pint: 1 }, b: { to: hand } });
+    const px = 46 + hand[0] * 2 - 3, py = 86 + hand[1] * 2 - 12;
+    ctx.fillStyle = "#222"; ctx.fillRect(px, py, 7, 12); ctx.fillStyle = "#6cf"; ctx.fillRect(px + 1, py + 1, 5, 9); ctx.fillStyle = "#888"; ctx.fillRect(px + 3, py + 10, 1, 1);
+    if (alarm) {
+      const tick = Math.floor(t * 12);
+      flash(ctx, tick % 2);
+      bigX(ctx, px + 3, py + 6, 6);
+      text(ctx, "PHONE AWAY!", 48 + (tick % 2), 10, C.r, 1, "c", C.k);
     }
   },
   function partner(ctx, t) {

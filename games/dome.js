@@ -288,11 +288,72 @@ function renderPress(g) {
   R3.blob(0, 0.75, -0.11, 0.22, [230, 200, 90]); R3.blob(0, 0.75, -0.12, 0.13, [40, 60, 150]);
   R3.box(-0.2, 1.3, 0.1, 0.06, 0.3, 0.06, [30, 30, 30], { roll: 0.2 }); R3.box(0.2, 1.3, 0.1, 0.06, 0.3, 0.06, [30, 30, 30], { roll: -0.2 });
 }
+// painted caricature in the same style as the pub 5 Santa
+function drawPressPainted(ctx, g) {
+  const t = g.pressT, talk = Math.abs(Math.sin(t * 14)) * (Math.sin(t * 3.1) > -0.6 ? 1 : 0.2), nod = Math.sin(t * 2.2) * 0.8, zoom = 1 + Math.min(0.15, t * 0.02);
+  const E = (x, y, rx, ry, f) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fillStyle = f; ctx.fill(); };
+  const G = (x, y, r, st) => { const gr = ctx.createRadialGradient(x, y, 0, x, y, r); st.forEach(([o, c]) => gr.addColorStop(o, c)); return gr; };
+  ctx.save(); ctx.translate(48, 60); ctx.scale(zoom, zoom); ctx.translate(-48, -60);
+  ctx.fillStyle = G(48, 30, 70, [[0, "#3a4a8a"], [1, "#0c1028"]]); ctx.fillRect(-10, -10, 116, 116);
+  // flags either side
+  for (const fx of [10, 86]) {
+    ctx.fillStyle = "#c8b060"; ctx.fillRect(fx - 0.5, 8, 1, 60);
+    const wv = Math.sin(t * 2 + fx) * 1.5, d = fx < 48 ? 1 : -1;
+    ctx.fillStyle = "#eee"; ctx.beginPath(); ctx.moveTo(fx, 10); ctx.quadraticCurveTo(fx + d * 8, 10 + wv, fx + d * 15, 11); ctx.lineTo(fx + d * 15, 31); ctx.quadraticCurveTo(fx + d * 8, 30 + wv, fx, 30); ctx.fill();
+    ctx.fillStyle = "#2850b0"; ctx.fillRect(Math.min(fx, fx + d * 15), 13 + wv * 0.3, 15, 2); ctx.fillRect(Math.min(fx, fx + d * 15), 25 + wv * 0.3, 15, 2);
+    ctx.strokeStyle = "#2850b0"; ctx.lineWidth = 0.7; const cx = fx + d * 7.5, cy = 20 + wv * 0.3;
+    for (const r of [0, Math.PI]) { ctx.beginPath(); for (let k = 0; k < 4; k++) { const a = r + k * Math.PI * 2 / 3 - Math.PI / 2; ctx[k ? "lineTo" : "moveTo"](cx + Math.cos(a) * 2.6, cy + Math.sin(a) * 2.6); } ctx.stroke(); }
+  }
+  ctx.save(); ctx.translate(48, 40 + nod * 0.3);
+  // suit, shirt, tie
+  ctx.fillStyle = G(6, 30, 40, [[0, "#2a2e3a"], [1, "#0a0c12"]]); ctx.beginPath(); ctx.moveTo(-30, 60); ctx.quadraticCurveTo(-28, 18, -10, 14); ctx.lineTo(10, 14); ctx.quadraticCurveTo(28, 18, 30, 60); ctx.fill();
+  ctx.fillStyle = "#e8eaf0"; ctx.beginPath(); ctx.moveTo(-6, 13); ctx.lineTo(6, 13); ctx.lineTo(0, 30); ctx.fill();
+  ctx.fillStyle = "#2a4aa0"; ctx.beginPath(); ctx.moveTo(-1.6, 15); ctx.lineTo(1.6, 15); ctx.lineTo(2.4, 30); ctx.lineTo(0, 33); ctx.lineTo(-2.4, 30); ctx.fill();
+  // neck and head, rotund jowls
+  E(0, 11, 7, 5, "#b87860");
+  ctx.translate(0, nod * 0.4); ctx.rotate(Math.sin(t * 0.9) * 0.04);
+  E(0, -2, 13, 15.5, G(4, -6, 20, [[0, "#f0c0a0"], [0.6, "#c88a6e"], [1, "#6a3a2c"]]));
+  E(-8.5, 6, 6, 6, "rgba(170,100,80,0.35)"); E(8.5, 6, 6, 6, "rgba(200,120,100,0.3)");
+  E(-13, 0, 2.2, 3.8, "#a86a54"); E(13, 0, 2.2, 3.8, "#d09078");
+  // receding silver hair: bald crown, swept sides
+  ctx.fillStyle = G(0, -14, 16, [[0, "#d8d8dc"], [1, "#8a8a90"]]);
+  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 13.5, 4); ctx.quadraticCurveTo(d * 15.5, -10, d * 7, -16); ctx.quadraticCurveTo(d * 9, -9, d * 11.5, 3); ctx.fill(); }
+  ctx.beginPath(); ctx.moveTo(-8, -15.5); ctx.quadraticCurveTo(0, -19.5, 8, -15.5); ctx.quadraticCurveTo(0, -16.5, -8, -15.5); ctx.fill();
+  E(0, -12, 8, 3.5, "rgba(255,230,210,0.25)");
+  // brows, eyes, bags
+  ctx.strokeStyle = "#7a7a80"; ctx.lineWidth = 1.2;
+  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 2, -6.5 - talk * 0.6); ctx.quadraticCurveTo(d * 5.5, -8 - talk * 0.8, d * 9, -6.2); ctx.stroke(); }
+  for (const d of [-1, 1]) {
+    E(d * 5.3, -3.2, 2.6, 1.3, "#f0e8e0"); E(d * 5.3 + 0.3, -3.2, 1.1, 1.1, "#3a2a20"); E(d * 5.3 + 0.3, -3.2, 0.5, 0.5, "#000"); E(d * 5.3 + 0.7, -3.6, 0.25, 0.25, "#fff");
+    ctx.fillStyle = "rgba(120,60,45,0.8)"; ctx.beginPath(); ctx.ellipse(d * 5.3, -3.9, 2.9, 1, 0, Math.PI, 0); ctx.fill();
+    ctx.strokeStyle = "rgba(110,55,40,0.6)"; ctx.lineWidth = 0.35; ctx.beginPath(); ctx.ellipse(d * 5.3, -1.6, 2.4, 0.9, 0, 0.2, Math.PI - 0.2); ctx.stroke();
+  }
+  // nose and nasolabial folds
+  ctx.fillStyle = "rgba(150,80,60,0.55)"; ctx.beginPath(); ctx.moveTo(-0.6, -3); ctx.quadraticCurveTo(-3, 3.5, -2.2, 4.2); ctx.lineTo(2.4, 4.2); ctx.quadraticCurveTo(3, 3.5, 0.8, -3); ctx.fill();
+  E(0.4, 3.6, 2.6, 1.6, G(1, 3, 3, [[0, "#f0b090"], [1, "#b07058"]])); E(-1, 4.6, 0.7, 0.4, "#5a2a20"); E(1.6, 4.6, 0.7, 0.4, "#5a2a20");
+  ctx.strokeStyle = "rgba(110,55,40,0.6)"; ctx.lineWidth = 0.5;
+  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 3.5, 3); ctx.quadraticCurveTo(d * 6, 7, d * 5.5, 10); ctx.stroke(); }
+  // talking mouth
+  E(0, 8.6, 3.6, 0.6 + talk * 1.8, "#3a0c0c"); if (talk > 0.4) { ctx.fillStyle = "#eee"; ctx.fillRect(-2.2, 7.9, 4.4, 0.7); }
+  ctx.strokeStyle = "#8a4a40"; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.ellipse(0, 8.6, 3.8, 0.8 + talk * 1.8, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  // pointing hand for emphasis
+  const hp = Math.sin(t * 2.5);
+  ctx.fillStyle = "#1a1c26"; ctx.beginPath(); ctx.moveTo(20, 80); ctx.quadraticCurveTo(30, 66, 34 + hp * 2, 56 - hp * 3); ctx.lineTo(38 + hp * 2, 58 - hp * 3); ctx.quadraticCurveTo(34, 70, 30, 82); ctx.fill();
+  E(36 + hp * 2, 54 - hp * 3, 2.6, 3, "#d8a080"); ctx.fillStyle = "#d8a080"; ctx.fillRect(35.3 + hp * 2, 47 - hp * 3, 1.4, 5);
+  // podium with seal and microphones
+  ctx.fillStyle = G(48, 70, 40, [[0, "#7a5030"], [1, "#2a1608"]]); ctx.beginPath(); ctx.moveTo(26, 68); ctx.lineTo(70, 68); ctx.lineTo(66, 100); ctx.lineTo(30, 100); ctx.fill();
+  E(48, 80, 6, 6, "#c8a850"); E(48, 80, 4.6, 4.6, "#2a4aa0"); E(48, 80, 2, 2, "#c8a850");
+  for (const [mx, a] of [[44, 0.3], [52, -0.3], [48, 0]]) { ctx.save(); ctx.translate(mx, 68); ctx.rotate(a); ctx.fillStyle = "#222"; ctx.fillRect(-0.4, -10, 0.8, 10); E(0, -10.5, 1.2, 2, "#333"); ctx.restore(); }
+  ctx.restore();
+  // camera flashes from the press pack
+  for (let k = 0; k < 3; k++) if (hash(Math.floor(t * 7), k + 40) < 0.1) { const x = hash(k, Math.floor(t * 7)) * 96, y = 70 + hash(k + 9, Math.floor(t * 7)) * 20; ctx.fillStyle = G(x, y, 14, [[0, "rgba(255,255,255,0.9)"], [1, "rgba(255,255,255,0)"]]); ctx.fillRect(x - 14, y - 14, 28, 28); }
+}
 const PRESS_LINES = [["WE HAVE SUCCESSFULLY", "PUT A STOP TO THE"], ["TERRORIST THREAT TO", "THIS GLORIOUS NATION."]];
 function drawDome(ctx, g, now) {
   const f = Math.floor(g.t * 15);
   if (f !== g.frame) { g.frame = f; if (g.phase === "press") renderPress(g); else if (g.phase === "after") renderAfter(g); else renderFight(g); }
-  R3.present(ctx);
+  if (g.phase === "press") drawPressPainted(ctx, g); else R3.present(ctx);
   if (g.flash > 0) { ctx.fillStyle = `rgba(255,240,200,${Math.min(1, g.flash * 2).toFixed(2)})`; ctx.fillRect(0, 0, 96, 96); }
   if (g.phase === "after") {
     ctx.fillStyle = "#c00"; ctx.fillRect(0, 2, 22, 7); text(ctx, "LIVE", 11, 3, C.w, 1, "c");
@@ -301,7 +362,6 @@ function drawDome(ctx, g, now) {
     return;
   }
   if (g.phase === "press") {
-    if (hash(Math.floor(g.pressT * 6), 77) < 0.12) { ctx.fillStyle = "#fff8"; ctx.fillRect(0, 0, 96, 96); }
     ctx.fillStyle = "#c00"; ctx.fillRect(0, 2, 22, 7); text(ctx, "LIVE", 11, 3, C.w, 1, "c");
     ctx.fillStyle = "#123a"; ctx.fillRect(0, 60, 64, 9); ctx.fillStyle = "#26c"; ctx.fillRect(0, 60, 3, 9); text(ctx, "B. NETANYAHU", 6, 62, C.w, 1, "l");
     const page = PRESS_LINES[Math.min(PRESS_LINES.length - 1, Math.floor(g.pressT / (DOME.pressLen / 2)))], chars = Math.floor((g.pressT % (DOME.pressLen / 2)) * 18);

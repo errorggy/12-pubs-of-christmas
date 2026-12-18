@@ -1,6 +1,6 @@
 // dome: registered as GAME.dome; play order is GAMES in index.html.
 // PS1-style software 3D, after the Red Line look: vertex snap, Gouraud light, affine textures, 15-bit colour with 4x4 Bayer dither, 15 fps.
-const DOME = { res: 144, fov: 1.0, ammo: 8, time: 35, speed: 140, blast: 9, pressLen: 9, flares: 3, flareCool: 2.5, flareRange: 30 };
+const DOME = { res: 144, fov: 1.0, ammo: 8, time: 35, speed: 140, blast: 9, pressLen: 9, afterLen: 5, flares: 3, flareCool: 2.5, flareRange: 30 };
 const R3 = (() => {
   const N = DOME.res, buf = new Float32Array(N * N * 3), zb = new Float32Array(N * N);
   const cv = Object.assign(document.createElement("canvas"), { width: N, height: N }), cx = cv.getContext("2d"), img = cx.createImageData(N, N);
@@ -213,6 +213,56 @@ function renderFight(g) {
   for (const m of g.missiles) { R3.blob(m.x, m.y, m.z, 0.5, [255, 255, 255]); R3.blob(m.x - m.dx * 1.2, m.y - m.dy * 1.2, m.z - m.dz * 1.2, 0.7, [255, 180, 60]); }
   for (const f of g.fx) R3.blob(f.x, f.y, f.z, f.s, f.c);
 }
+// low-poly onlooker; a raised phone glows
+function domePerson(x, z, yaw, col, phone, t, k) {
+  const o = { yaw }, f = (ox, oy, oz) => [x + ox * Math.cos(yaw) + oz * Math.sin(yaw), oy, z - ox * Math.sin(yaw) + oz * Math.cos(yaw)];
+  R3.box(...f(-0.15, 0.45, 0), 0.22, 0.9, 0.25, [40, 40, 60], o); R3.box(...f(0.15, 0.45, 0), 0.22, 0.9, 0.25, [40, 40, 60], o);
+  R3.box(...f(0, 1.25, 0), 0.6, 0.75, 0.35, col, o); R3.box(...f(0, 1.85, 0), 0.38, 0.4, 0.38, [225, 180, 150], { yaw: yaw + Math.sin(t + k) * 0.2 });
+  R3.box(...f(0, 2.07, 0), 0.4, 0.1, 0.4, [[40, 30, 20], [200, 170, 90], [90, 50, 30]][k % 3], o);
+  if (phone) { R3.box(...f(0.38, 1.7, 0.35), 0.14, 0.6, 0.14, col, { yaw, pitch: -1.1 }); R3.box(...f(0.38, 1.95, 0.6), 0.16, 0.26, 0.04, [20, 20, 20], o); R3.blob(...f(0.38, 1.95, 0.57), 0.12, [200, 230, 255]); }
+  else { R3.box(...f(-0.4, 1.2, 0), 0.15, 0.7, 0.15, col, o); R3.box(...f(0.4, 1.2, 0), 0.15, 0.7, 0.15, col, o); }
+}
+// a reindeer on its back, legs up
+function domeDeadDeer(x, z, yaw, nose) {
+  const o = { yaw, roll: Math.PI }, f = (ox, oy, oz) => [x + ox * Math.cos(yaw) + oz * Math.sin(yaw), oy, z - ox * Math.sin(yaw) + oz * Math.cos(yaw)];
+  R3.box(...f(0, 0.5, 0), 0.9, 0.9, 2.2, [90, 55, 30], o); R3.box(...f(0, 0.35, 1.4), 0.6, 0.6, 0.8, [100, 60, 32], o);
+  for (const [lx, lz] of [[-0.3, -0.8], [0.3, -0.8], [-0.3, 0.8], [0.3, 0.8]]) R3.box(...f(lx, 1.4, lz), 0.14, 1.1, 0.14, [80, 50, 28], { yaw, roll: lx * 0.3 });
+  R3.box(...f(0.3, 0.1, 1.7), 0.1, 0.7, 0.1, [200, 190, 160], { yaw, roll: 1.2 }); R3.box(...f(-0.3, 0.1, 1.7), 0.1, 0.7, 0.1, [200, 190, 160], { yaw, roll: -1.2 });
+  if (nose) R3.blob(...f(0, 0.35, 1.85), 0.18, [255, 30, 30]);
+}
+// irregular dark pool on the ground, a few overlapping polygons
+function domePool(x, z, r) {
+  for (let k = 0; k < 4; k++) {
+    const cx = x + Math.sin(k * 2.3 + x) * r * 0.35, cz = z + Math.cos(k * 1.7 + z) * r * 0.35, rr = r * (0.55 + hash(k, Math.round(x * 10)) * 0.4), n = 7, pts = [];
+    for (let j = 0; j < n; j++) { const a = (j / n) * Math.PI * 2, q = rr * (0.7 + hash(j, k + Math.round(z * 10)) * 0.4); pts.push([cx + Math.cos(a) * q, 0.03 + k * 0.004, cz + Math.sin(a) * q]); }
+    for (let j = 1; j < n - 1; j++) R3.quad(pts[0], pts[j], pts[j + 1], pts[j + 1], k % 2 ? [90, 4, 6] : [120, 8, 10], null);
+  }
+}
+function renderAfter(g) {
+  const t = g.afterT, cam = R3.cam, a = 0.6 + t * 0.12, siren = Math.floor(t * 4) % 2;
+  cam.baseF ??= cam.F; cam.F = cam.baseF * 1.1;
+  Object.assign(cam, { x: Math.sin(a) * 15, y: 6, z: -Math.cos(a) * 15, yaw: -a, pitch: -0.36 });
+  R3.setFog([18, 20, 40], 0.5, 12, 45);
+  R3.clear([8, 10, 28], [30, 30, 55], true);
+  for (let gz = -16; gz < 16; gz += 4) for (let gx = -16; gx < 16; gx += 4) R3.quad([gx, 0, gz + 4], [gx + 4, 0, gz + 4], [gx + 4, 0, gz], [gx, 0, gz], [90, 80, 70], DTEX.sand, [0.5, 0.5]);
+  R3.quad([-2.5, 0.02, 2], [2.5, 0.02, 2], [2.5, 0.02, -2], [-2.5, 0.02, -2], [25, 20, 18], null);
+  // the wreck: burnt sleigh on its side, Santa face down with his boots up, his hat in the sand
+  R3.box(0.4, 0.8, 0.2, 3.2, 1.3, 2, [70, 12, 12], { yaw: 0.5, roll: 1.2 }); R3.box(-0.6, 0.2, 1.4, 0.25, 0.25, 4, [120, 100, 40], { yaw: 0.9, roll: 0.4 });
+  R3.box(-1.8, 0.25, -1.2, 1.9, 0.5, 0.9, [170, 20, 20], { yaw: 0.3 }); R3.box(-2.9, 0.25, -1.5, 0.6, 0.5, 0.6, [235, 235, 235], { yaw: 0.3 });
+  R3.box(-0.9, 0.7, -0.95, 0.35, 0.9, 0.35, [20, 20, 20], { yaw: 0.3, roll: -0.3 }); R3.box(-1.3, 0.7, -0.75, 0.35, 0.9, 0.35, [20, 20, 20], { yaw: 0.3, roll: 0.2 });
+  R3.box(-3.4, 0.2, 0.2, 0.7, 0.35, 0.7, [200, 20, 20], { yaw: 1 }); R3.blob(-3.7, 0.4, 0.5, 0.2, [240, 240, 240]);
+  for (const [px, pz, r] of [[-1.6, -1.1, 2.2], [2.8, -1.6, 1.5], [3.2, 1.6, 1.4], [-0.4, 3.4, 1.5], [1.2, -3.6, 1.6], [-3.3, 0.3, 0.8]]) domePool(px, pz, r);
+  domeDeadDeer(2.8, -1.6, 0.4, false); domeDeadDeer(3.2, 1.6, -0.6, false); domeDeadDeer(-0.4, 3.4, 1.4, false); domeDeadDeer(1.2, -3.6, 2.4, true);
+  for (let k = 0; k < 7; k++) { const bx = Math.sin(k * 2.1) * 3, bz = Math.cos(k * 1.7) * 3; R3.box(bx, 0.25, bz, 0.5, 0.5, 0.5, [[200, 30, 30], [40, 150, 60], [230, 210, 60]][k % 3], { yaw: k }); }
+  for (let k = 0; k < 4; k++) { const fl = hash(Math.floor(t * 15), k + 3); R3.blob(Math.sin(k * 1.9) * 1.5, 0.6 + fl, Math.cos(k * 1.3) * 1.2, 0.5 + fl * 0.4, [255, 140 + fl * 90, 30]); }
+  for (let k = 0; k < 10; k++) { const h = ((t * 0.8 + k * 0.4) % 4); R3.blob(Math.sin(k) * 0.8 + h * 0.4, 1 + h * 2, Math.cos(k) * 0.8, 0.4 + h * 0.3, [50, 50, 55, 0.7]); }
+  // police tape and the crowd behind it
+  for (let k = 0; k < 8; k++) { const a0 = (k / 8) * Math.PI * 2, a1 = ((k + 1) / 8) * Math.PI * 2, r = 6.5; R3.box(Math.sin(a0) * r, 0.5, Math.cos(a0) * r, 0.1, 1, 0.1, [220, 220, 220]); R3.quad([Math.sin(a0) * r, 0.95, Math.cos(a0) * r], [Math.sin(a1) * r, 0.95, Math.cos(a1) * r], [Math.sin(a1) * r, 0.8, Math.cos(a1) * r], [Math.sin(a0) * r, 0.8, Math.cos(a0) * r], [240, 210, 40], null, [1, 1], true); }
+  const cols = [[60, 80, 160], [160, 60, 60], [60, 130, 80], [130, 110, 70], [90, 90, 100], [170, 120, 40], [100, 60, 130], [50, 50, 60]];
+  for (let k = 0; k < 9; k++) { const ang = (k / 9) * Math.PI * 2 + 0.3, r = 7.6 + (k % 2) * 0.8; domePerson(Math.sin(ang) * r, Math.cos(ang) * r, ang + Math.PI, cols[k % cols.length], k % 3 !== 1, t, k); }
+  R3.blob(8, 1.6, 8, 0.5, siren ? [255, 40, 40] : [40, 80, 255]); R3.blob(8.8, 1.6, 8, 0.5, siren ? [40, 80, 255] : [255, 40, 40]);
+  R3.box(8.4, 0.8, 8.6, 1.8, 1.2, 3.6, [220, 220, 230]);
+}
 function renderPress(g) {
   const t = g.pressT, cam = R3.cam, talk = Math.floor(t * 8) % 2;
   cam.F = cam.baseF ?? cam.F;
@@ -241,9 +291,15 @@ function renderPress(g) {
 const PRESS_LINES = [["WE HAVE SUCCESSFULLY", "PUT A STOP TO THE"], ["TERRORIST THREAT TO", "THIS GLORIOUS NATION."]];
 function drawDome(ctx, g, now) {
   const f = Math.floor(g.t * 15);
-  if (f !== g.frame) { g.frame = f; if (g.phase === "press") renderPress(g); else renderFight(g); }
+  if (f !== g.frame) { g.frame = f; if (g.phase === "press") renderPress(g); else if (g.phase === "after") renderAfter(g); else renderFight(g); }
   R3.present(ctx);
   if (g.flash > 0) { ctx.fillStyle = `rgba(255,240,200,${Math.min(1, g.flash * 2).toFixed(2)})`; ctx.fillRect(0, 0, 96, 96); }
+  if (g.phase === "after") {
+    ctx.fillStyle = "#c00"; ctx.fillRect(0, 2, 22, 7); text(ctx, "LIVE", 11, 3, C.w, 1, "c");
+    ctx.fillStyle = "#000c"; ctx.fillRect(0, 80, 96, 10); text(ctx, "CRASH SITE: SANTA DOWN", 48, 82, C.y, 1, "c", C.k);
+    if (g.afterT > 1.5) text(ctx, "TAP TO SKIP", 94, 91, "#888", 1, "r");
+    return;
+  }
   if (g.phase === "press") {
     if (hash(Math.floor(g.pressT * 6), 77) < 0.12) { ctx.fillStyle = "#fff8"; ctx.fillRect(0, 0, 96, 96); }
     ctx.fillStyle = "#c00"; ctx.fillRect(0, 2, 22, 7); text(ctx, "LIVE", 11, 3, C.w, 1, "c");
@@ -296,6 +352,7 @@ function updateDome(g, dt) {
   g.smoke = g.smoke.filter((p) => p.life > 0);
   for (const f of g.fx) { f.life -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; if (f.grav) f.vy -= 25 * dt; else { f.vx *= 0.92; f.vy *= 0.92; f.vz *= 0.92; } }
   g.fx = g.fx.filter((f) => f.life > 0);
+  if (g.phase === "after") { g.afterT += dt; if (g.afterT > DOME.afterLen) { g.phase = "press"; g.frame = -1; } return; }
   if (g.phase === "press") { g.pressT += dt; if (g.pressT >= DOME.pressLen + 1 && !g.result) endGame("ok"); return; }
   const s = g.santa;
   if (s.dead) {
@@ -305,7 +362,7 @@ function updateDome(g, dt) {
     const w = g.debris[0], yaw = Math.atan2(w.x, w.z), pitch = Math.atan2(w.y - 2, Math.hypot(w.x, w.z)), k = Math.min(1, dt * 3);
     g.camYaw = lerp(g.camYaw || 0, yaw, k); g.camPitch = lerp(g.camPitch ?? 0.2, Math.max(-0.05, pitch), k); g.zoom = lerp(g.zoom || 1, 2.2, Math.min(1, dt * 1.2));
     if (Math.random() < dt * 8) for (const f of g.fires) g.smoke.push({ x: f.x + (Math.random() - 0.5) * 2, y: 2, z: f.z, s: 1.4, life: 3, c: [40, 40, 44, 0.85] });
-    if (g.debris.every((d) => d.landed) && (g.landT = (g.landT || 0) + dt) > 2.5) { g.phase = "press"; g.frame = -1; tone(880, 0.1, "square", 0.03); }
+    if (g.debris.every((d) => d.landed) && (g.landT = (g.landT || 0) + dt) > 2.5) { g.phase = "after"; g.afterT = 0; g.frame = -1; tone(660, 0.1, "square", 0.03); }
     return;
   }
   if (g.result) return;
@@ -347,6 +404,7 @@ GAME.dome = {
   down(e) {
     const g = S.g; if (g.result) return;
     const [x, y] = stagePt(e);
+    if (g.phase === "after") { if (g.afterT > 1.5) g.afterT = DOME.afterLen + 1; return; }
     if (g.phase === "press") { if (g.pressT > 2) { g.pressT = DOME.pressLen + 1; } return; }
     domeFire(g, x, y);
   },

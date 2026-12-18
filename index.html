@@ -134,7 +134,7 @@ const PUB_LIST = [
 const PENALTY = "Down your pint.";
 const PUBS = PUB_LIST.map((p, i) => ({ ...p, penalty: PENALTY, ...RULES[i] }));
 const GAME = {}; // filled by games/*.js
-const GAMES = ["tray", "sneak", "names", "sulky", "whack", "jack", "celtic", "farts", "dome", "captcha", "vomit", "hoho"]; // pub n plays GAMES[(n - 1) % GAMES.length]
+const GAMES = ["tray", "sneak", "names", "sulky", "hoho", "jack", "celtic", "farts", "dome", "captcha", "vomit", "whack"]; // pub n plays GAMES[(n - 1) % GAMES.length]
 const PULLS = 3;
 const WALK_1_TO_2 = 6; // seconds for the walk from pub 1 to pub 2; this sets the speed of every leg
 const LEG_SECONDS = { "11-12": 4 }; // long legs with a fixed time

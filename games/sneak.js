@@ -32,8 +32,9 @@ function drawSneak(ctx, g, now) {
   // bouncer: faces the queue when watching, back turned on his phone when away
   const watch = sneakWatching(g) || g.caught, glance = g.state === "glance";
   drawFolk(ctx, SNEAK.bx, 84, { outfit: "suit", top: "#181818", sleeve: "#181818", legs: "#14141e", hairStyle: "bald", hair: "#333", skin: "#d9a57a", skin2: "#b07a55",
-    earpiece: true, arms: watch ? "cross" : "down", back: !watch, glance, mood: g.caught ? "angry" : "smile" }, 2, now);
-  if (!watch) { ctx.fillStyle = "#7cf4"; ctx.fillRect(SNEAK.bx + 10, 36, 10, 20); ctx.fillStyle = "#333"; ctx.fillRect(SNEAK.bx + 12, 44, 4, 7); ctx.fillStyle = "#7cf"; ctx.fillRect(SNEAK.bx + 13, 45, 2, 5); }
+    earpiece: true, arms: watch ? "cross" : "down", back: watch, mood: glance ? "shock" : "smile" }, 2, now);
+  // facing the camera on his phone, back to the queue: the safe time
+  if (!watch) { ctx.fillStyle = "#7cf3"; ctx.fillRect(SNEAK.bx - 8, 20, 16, 18); ctx.fillStyle = "#222"; ctx.fillRect(SNEAK.bx - 3, 52, 6, 9); ctx.fillStyle = "#7cf"; ctx.fillRect(SNEAK.bx - 2, 53, 4, 6); ctx.fillStyle = C.skin2; ctx.fillRect(SNEAK.bx - 5, 57, 3, 3); ctx.fillRect(SNEAK.bx + 2, 57, 3, 3); }
   if (glance && tick % 2) text(ctx, "!", SNEAK.bx - 2, 28, C.y, 2, "c", C.k);
   if (g.caught) text(ctx, "OI!", SNEAK.bx - 4, 26, C.r, 2, "c", C.k);
   ctx.fillStyle = "#000a"; ctx.fillRect(2, 2, 40, 9); text(ctx, "IN " + g.inside + "/" + SNEAK.n, 4, 4, C.w, 1, "l", C.k);
@@ -71,7 +72,7 @@ function updateSneak(g, dt) {
 GAME.sneak = {
   make: newSneak,
   txt: { go: "SNEAK THE CREW IN FOR THE RULE ▶", title: "SNEAK ALL 6 PAST THE BOUNCER", ok: "ALL IN! GET THE ROUND IN.", again: "TRY AGAIN", label: "Six friends queueing outside a pub with a bouncer at the door",
-    help: () => "Tap when the bouncer turns away to send one friend in. Tap while he's looking, or let him turn back with a friend still crossing, and he bars you all.",
+    help: () => "Your friends sneak in behind the bouncer. Tap to send one in while he faces you on his phone. When he turns round to the queue, stop: tap then, or let him turn with a friend still crossing, and he bars you all.",
     fail: { barred: ["BARRED!", "He's barred the lot of you. Next pub."] } },
   buttons(acts) { acts.appendChild(btn("SNEAK ONE IN", "big", sneakOne)); },
   down() { sneakOne(); },

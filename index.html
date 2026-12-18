@@ -110,7 +110,7 @@ const RULES = [
   { scene: "leftHand", rule: "Left hand drinking only", detail: "Your pint lives in your left hand while you're in here." },
   { scene: "partner", rule: "Pair up. No phones", detail: "Pick a partner. Neither of you can look at your phone. If one of you does, you both break the rule." },
   { scene: "noNames", rule: "No people names", detail: "Nobody gets called by their name. 'Your man', 'that one' and 'pal' only." },
-  { scene: "armyMan", rule: "Flick off army man", detail: "A tiny army man stands on your glass. Flick him off before every sip and put him back after." },
+  { scene: "holdBottom", rule: "Hold it by the bottom. Never put it down", detail: "Your pint sits on your palm, fingers under the base, the whole time you're in here. It never touches a table, a ledge or the floor." },
   { scene: "noAI", rule: "Can't mention AI", detail: "Don't say it, don't hint at it, don't pitch it. Talk about anything else.", penalty: "Ask Snapchat AI what to post on your Instagram story." },
   { scene: "sitDown", rule: "Sit down to drink", detail: "Bum on a seat before the glass touches your lips." },
   { scene: "noWatch", rule: "No checking your watch", detail: "No glancing at your wrist. Time does not exist in here." },
@@ -472,6 +472,20 @@ const SCENE_LIST = [
       text(ctx, "BZZT!", 66 + (tick % 2), 14, C.r, 2, "c", C.k);
     }
     if (c > 2.6) { ctx.fillStyle = C.c; ctx.fillRect(44, 30 + Math.floor((c - 2.6) * 8), 2, 3); }
+  },
+  function holdBottom(ctx, t) {
+    backdrop(ctx, t);
+    const c = t % 4, k = ramp(c, 0.6, 1, 1.8, 2.2), dip = ramp(c, 2.4, 2.9, 3.3, 3.7), alarm = c > 2.85 && c < 3.35;
+    const hx = lerp(-4, 19.5, dip), hy = lerp(lerp(-12, -22, k), -14.5, dip), lvl = 1 - clamp((c - 1) / 0.8) * 0.4;
+    // table the glass must never touch
+    ctx.fillStyle = "#6a3a1a"; ctx.fillRect(66, 72, 28, 3); ctx.fillRect(70, 75, 2, 11); ctx.fillRect(88, 75, 2, 11);
+    snowman(pen(ctx, 40, 86, 2), { t, a: { to: [hx, hy + 6] }, mouth: k === 1 ? "o" : undefined });
+    const gx = Math.round(40 + hx * 2 - 7), gy = Math.round(86 + hy * 2 - 8);
+    pintBig(ctx, gx, gy, 14, 18, lvl);
+    ctx.fillStyle = "#b02020"; ctx.fillRect(gx - 1, gy + 18, 16, 3); ctx.fillStyle = "#801010"; ctx.fillRect(gx - 1, gy + 20, 16, 1);
+    if (k === 1 && Math.floor(t * 6) % 2) text(ctx, "GLUG", 80, 18, C.y, 1, "c", C.k);
+    if (alarm) { const tick = Math.floor(t * 12); flash(ctx, tick % 2); bigX(ctx, 80, 40, 6); text(ctx, "DON'T PUT IT DOWN!", 48 + (tick % 2), 10, C.r, 1, "c", C.k); }
+    else text(ctx, "HOLD THE BOTTOM", 48, 10, C.g, 1, "c", C.k);
   },
   function twoHands(ctx, t) {
     backdrop(ctx, t);

@@ -1,7 +1,8 @@
 """Bake streets, river, parks, route and pubs into index.html as pixel-map data.
 
-Run: python build_map.py [crawl dir]  (needs mapbox-vector-tile; reads ../mapdata and ../flyover)
-With a crawl dir, reads its pubs.json and route.geojson and writes its index.html.
+Run: python build_map.py [crawl dir]  (needs mapbox-vector-tile; reads ../mapdata)
+Builds the crawl dir's index.html (default: this folder, the 19th) from its pubs.json and route.geojson.
+the-12th has no pubs.json, so it uses ../flyover and ORDER below.
 """
 import glob
 import sys
@@ -25,14 +26,15 @@ def z18(lon, lat):
     return x, y
 
 
-CRAWL = HERE / sys.argv[1] if len(sys.argv) > 1 else None
-route = [z18(lon, lat) for lon, lat in json.load(open((CRAWL or ROOT / "flyover") / "route.geojson"))["coordinates"]]
+CRAWL = HERE / sys.argv[1] if len(sys.argv) > 1 else HERE
+OWN = (CRAWL / "pubs.json").exists()
+route = [z18(lon, lat) for lon, lat in json.load(open((CRAWL if OWN else ROOT / "flyover") / "route.geojson"))["coordinates"]]
 # Crawl order differs from the trailer's: Darkey Kelly's is out, The Boar's Head is in after McNeill's.
 trailer = {p["name"]: p["ll"] for p in json.load(open(ROOT / "flyover/pubs.json"))}
 trailer["The Boar's Head"] = [53.3473737, -6.2685992]
 ORDER = ["Tommy O'Gara's", "L. Mulligan Grocer", "The Glimmer Man", "Walsh's", "Delaney's", "The Cobblestone", "Frank Ryan's",
          "Slattery's", "McNeill's", "The Boar's Head", "Jack Nealon's", "The Lord Edward"]
-if CRAWL:
+if OWN:
     trailer = {p["name"]: p["ll"] for p in json.load(open(CRAWL / "pubs.json"))}
     ORDER = list(trailer)
 pubs = [z18(trailer[n][1], trailer[n][0]) for n in ORDER]
@@ -101,7 +103,7 @@ for x, y in pub_px:
     pub_idx.append(min(range(lo, len(pts)), key=lambda i: (pts[i][0] - x) ** 2 + (pts[i][1] - y) ** 2))
 data = {"w": W, "h": H, "roads": roads, "water": water, "park": park, "route": rpx, "pubs": pub_px, "pubIdx": pub_idx}
 js = json.dumps(data, separators=(",", ":"))
-page = (CRAWL or HERE) / "index.html"
+page = CRAWL / "index.html"
 html = page.read_text()
 html, n = re.subn(r"/\*MAP\*/.*?/\*END MAP\*/", lambda _: "/*MAP*/" + js + "/*END MAP*/", html, flags=re.S)
 assert n == 1, "map marker not found"
